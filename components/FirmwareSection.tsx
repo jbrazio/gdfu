@@ -299,7 +299,7 @@ export function FirmwareSection({
                       <ListItemText
                         primary={
                           <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
-                            <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 0, textTransform: row.origin === "import" ? "capitalize" : "none" }}>
+                            <Typography noWrap title={device} sx={{ fontWeight: 600, flex: 1, minWidth: 0, textTransform: row.origin === "import" ? "capitalize" : "none" }}>
                               {device}
                             </Typography>
                             {role && <Chip size="small" variant="outlined" color="primary" label={role} sx={{ flexShrink: 0, height: 20, fontSize: 11 }} />}
