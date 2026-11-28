@@ -10,6 +10,7 @@ import {
   resetFirmwareSourceState,
   selectFirmwareDownloadTransport,
   splitFirmwareName,
+  splitBoardRole,
   fetchReleases,
   getStableRelease,
   isRepeaterAsset,
@@ -23,6 +24,11 @@ for (const name of ["RAK_4631_companion_radio_ble-2026.9.2.zip", "Heltec_t114_ro
 assert.deepEqual(splitFirmwareName("RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip"), { board: "RAK 4631 repeater", version: "2026.9.2" });
 assert.deepEqual(splitFirmwareName("Heltec_t114_repeater_v1.12.0-abc.zip"), { board: "Heltec t114 repeater", version: "1.12.0" });
 assert.deepEqual(splitFirmwareName("custom_build.zip"), { board: "custom build", version: null });
+assert.deepEqual(splitBoardRole("Heltec t114 without display repeater bridge rs232"), { device: "Heltec t114 without display", role: "bridge" });
+assert.deepEqual(splitBoardRole("RAK 4631 repeater"), { device: "RAK 4631", role: "repeater" });
+assert.deepEqual(splitBoardRole("Heltec t114 companion radio ble"), { device: "Heltec t114", role: "companion" });
+assert.deepEqual(splitBoardRole("Heltec t114 room server"), { device: "Heltec t114", role: "room server" });
+assert.deepEqual(splitBoardRole("custom build"), { device: "custom build", role: null });
 for (const name of [
   "RAK_4631_repeater-2026.9.2-rc2-lusofw-6ad664c.zip",
   "RAK_4631_repeater-2026.9.2-rc2.zip",
