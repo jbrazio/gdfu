@@ -12,7 +12,7 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Changed
 
-- Saved firmware shows the board name with a role chip (repeater, bridge, companion…) and the full file name underneath; long names scroll instead of being cut off.
+- Saved firmware shows the board name with a role chip (repeater, bridge, companion…) and the full file name underneath, which scrolls when it is too long. Only imported files show the date they were saved.
 
 ## [2026.11.40] - 2026-11-24
 

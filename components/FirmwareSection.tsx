@@ -30,7 +30,6 @@ import Paper from "@mui/material/Paper";
 import Select from "@mui/material/Select";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import type { SxProps, Theme } from "@mui/material/styles";
 import { CardTitle } from "@/components/CardTitle";
 import { formatSize } from "@/components/StorageManager";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -300,7 +299,9 @@ export function FirmwareSection({
                       <ListItemText
                         primary={
                           <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
-                            <Marquee text={device} />
+                            <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 0, textTransform: row.origin === "import" ? "capitalize" : "none" }}>
+                              {device}
+                            </Typography>
                             {role && <Chip size="small" variant="outlined" color="primary" label={role} sx={{ flexShrink: 0, height: 20, fontSize: 11 }} />}
                           </Stack>
                         }
@@ -311,8 +312,14 @@ export function FirmwareSection({
                                 {t(ORIGIN_LABEL[row.origin])}
                               </Typography>
                             )}
-                            {[version, formatSize(row.size), row.savedAt === null ? t("notSaved") : new Date(row.savedAt).toLocaleDateString()].filter(Boolean).join(" · ")}
-                            <Marquee text={row.name} sx={{ fontWeight: 400, fontSize: 10, opacity: 0.7 }} />
+                            {[
+                              version,
+                              formatSize(row.size),
+                              row.origin === "import" && (row.savedAt === null ? t("notSaved") : new Date(row.savedAt).toLocaleDateString()),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                            <Marquee text={row.name} />
                           </>
                         }
                         slotProps={{ primary: { component: "div" } }}
@@ -444,8 +451,8 @@ const scroll = keyframes`
   85%, 100% { transform: translateX(var(--marquee-shift)); }
 `;
 
-/** Single-line text that pans back and forth when it overflows; static (clipped) under reduced motion. */
-function Marquee({ text, sx }: { text: string; sx?: SxProps<Theme> }) {
+/** Small single-line file name that pans back and forth when it overflows; static (clipped) under reduced motion. */
+function Marquee({ text }: { text: string }) {
   const boxRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
   const [shift, setShift] = useState(0);
@@ -465,7 +472,7 @@ function Marquee({ text, sx }: { text: string; sx?: SxProps<Theme> }) {
       component="span"
       noWrap
       title={text}
-      sx={[{ fontWeight: 600, minWidth: 0, flex: 1, display: "block", textOverflow: shift ? "clip" : "ellipsis" }, ...(Array.isArray(sx) ? sx : [sx])]}
+      sx={{ fontSize: 10, opacity: 0.7, display: "block", textOverflow: shift ? "clip" : "ellipsis" }}
     >
       <Box
         ref={textRef}
