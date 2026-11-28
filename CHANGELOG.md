@@ -10,6 +10,10 @@ All notable changes to this project are documented in this file. Format inspired
 - Firmware ZIPs are accepted whatever `.dat` and `.bin` file names their `manifest.json` gives, so ZephCore and other renamed packages can be imported and flashed.
 - The screen stays on during an update, so the phone no longer locks or sleeps mid-flash.
 
+### Changed
+
+- Saved firmware shows the board name with a role chip (repeater, bridge, companion…) and the full file name underneath, which scrolls when it is too long. Only imported files show the date they were saved.
+
 ## [2026.11.40] - 2026-11-24
 
 ### Added

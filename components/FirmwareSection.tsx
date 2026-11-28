@@ -8,7 +8,9 @@
 
 import MemoryIcon from "@mui/icons-material/Memory";
 import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import List from "@mui/material/List";
@@ -42,12 +44,14 @@ import {
   parseFirmwareZip,
   resetFirmwareSourceState,
   saveImageOffline,
+  splitBoardRole,
   splitFirmwareName,
   type FirmwareImage,
   type RemoteRelease,
   type ImageOrigin,
   type StoredImage,
 } from "@/lib/firmware";
+import { keyframes } from "@emotion/react";
 import { useErrorText, useT, type MessageKey } from "@/lib/i18n";
 
 const ORIGIN_LABEL: Record<ImageOrigin, MessageKey> = {
@@ -256,6 +260,7 @@ export function FirmwareSection({
                 const selected = image?.name === row.name;
                 const stored = offline.find((entry) => entry.name === row.name);
                 const { board, version } = splitFirmwareName(row.name);
+                const { device, role } = splitBoardRole(board);
                 return (
                   <ListItem
                     key={row.name}
@@ -292,7 +297,14 @@ export function FirmwareSection({
                     >
                       <Radio checked={selected} tabIndex={-1} size="small" sx={{ p: 0 }} slotProps={{ input: { "aria-hidden": true } }} />
                       <ListItemText
-                        primary={board}
+                        primary={
+                          <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
+                            <Typography noWrap title={device} sx={{ fontWeight: 600, flex: 1, minWidth: 0, textTransform: row.origin === "import" ? "capitalize" : "none" }}>
+                              {device}
+                            </Typography>
+                            {role && <Chip size="small" variant="outlined" color="primary" label={role} sx={{ flexShrink: 0, height: 20, fontSize: 11 }} />}
+                          </Stack>
+                        }
                         secondary={
                           <>
                             {row.origin && (
@@ -300,10 +312,17 @@ export function FirmwareSection({
                                 {t(ORIGIN_LABEL[row.origin])}
                               </Typography>
                             )}
-                            {[version, formatSize(row.size), row.savedAt === null ? t("notSaved") : new Date(row.savedAt).toLocaleDateString()].filter(Boolean).join(" · ")}
+                            {[
+                              version,
+                              formatSize(row.size),
+                              row.origin === "import" && (row.savedAt === null ? t("notSaved") : new Date(row.savedAt).toLocaleDateString()),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                            <Marquee text={row.name} />
                           </>
                         }
-                        slotProps={{ primary: { noWrap: true, title: row.name, sx: { fontWeight: 600 } } }}
+                        slotProps={{ primary: { component: "div" } }}
                         sx={{ minWidth: 0 }}
                       />
                     </ListItemButton>
@@ -426,3 +445,48 @@ export function FirmwareSection({
     </Paper>
   );
 }
+
+const scroll = keyframes`
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(var(--marquee-shift)); }
+`;
+
+/** Small single-line file name that pans back and forth when it overflows; static (clipped) under reduced motion. */
+function Marquee({ text }: { text: string }) {
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
+  useEffect(() => {
+    const box = boxRef.current;
+    const inner = textRef.current;
+    if (!box || !inner) return;
+    // Observe both: the text span resizes when the web font loads, the box when the row resizes.
+    const observer = new ResizeObserver(() => setShift(Math.max(0, Math.ceil(inner.offsetWidth - box.clientWidth))));
+    observer.observe(box);
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <Typography
+      ref={boxRef}
+      component="span"
+      noWrap
+      title={text}
+      sx={{ fontSize: 10, opacity: 0.7, display: "block", textOverflow: shift ? "clip" : "ellipsis" }}
+    >
+      <Box
+        ref={textRef}
+        component="span"
+        sx={{
+          display: "inline-block",
+          "--marquee-shift": `-${shift}px`,
+          animation: shift ? `${scroll} ${Math.max(4, shift / 15)}s ease-in-out infinite alternate` : "none",
+          "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+        }}
+      >
+        {text}
+      </Box>
+    </Typography>
+  );
+}
+

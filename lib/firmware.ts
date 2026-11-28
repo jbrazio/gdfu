@@ -285,6 +285,12 @@ export function splitFirmwareName(name: string): { board: string; version: strin
   return match ? { board: match[1].replaceAll("_", " "), version: match[2] } : { board: base.replaceAll("_", " "), version: null };
 }
 
+/** "Heltec t114 repeater bridge rs232" → { device: "Heltec t114", role: "bridge" }; the full file name keeps the details. */
+export function splitBoardRole(board: string): { device: string; role: string | null } {
+  const match = /^(.+?) (repeater(?: (bridge)\b.*)?|(companion)\b.*|room server|sensor)$/i.exec(board);
+  return match ? { device: match[1], role: (match[3] ?? match[4] ?? match[2]).toLowerCase() } : { device: board, role: null };
+}
+
 export function resetFirmwareSourceState(): {
   releases: RemoteRelease[];
   selectedRelease: string;
