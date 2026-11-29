@@ -8,6 +8,7 @@ import {
   nativeBleReadiness,
   isTargetProfileCompatible,
   shouldReportDisconnect,
+  parseDiscovery,
   proxyScanOptions,
   GDFU_SERVICE_UUID,
   type DiscoveredTarget,
@@ -19,6 +20,7 @@ const target: DiscoveredTarget = {
   profile: 1,
   rssi: -80,
   ttlSeconds: 5,
+  board: 0,
 };
 
 const radio: RadioConfig = {
@@ -94,6 +96,12 @@ export function runCompatibilityTests(): void {
     false,
     "user-requested disconnect must not show a proxy error",
   );
+  // [count][2 x 8-byte record] from an old proxy, then the same with the board trailer.
+  const records = [1, 2, 3, 4, 1, 0xb0, 0, 5, 9, 9, 9, 9, 2, 0xc0, 0, 7];
+  const boards = (bytes: number[]) =>
+    parseDiscovery(new DataView(Uint8Array.from([2, ...bytes]).buffer)).map((t) => t.board);
+  assert.deepEqual(boards(records), [0, 0], "old proxy without trailer must give unknown boards");
+  assert.deepEqual(boards([...records, 1, 7]), [1, 7], "board trailer must map to records in order");
 }
 
 if (typeof process !== "undefined" && process.argv[1]?.endsWith("compatibility.test.ts")) {

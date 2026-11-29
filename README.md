@@ -35,7 +35,7 @@ The UI uses Next.js 14 with a static web export and Capacitor 8 wrappers for And
 
 - Proxy connection, firmware version and capabilities, storage information, and RSSI monitoring.
 - Radio-profile and TX-power configuration with re-read verification.
-- Target discovery with stale entries filtered out.
+- Target discovery that shows each target's board model and filters out stale entries.
 - Firmware-package validation, including device compatibility, Nordic CRC-16, and non-empty payload checks.
 - Transfer progress, cancellation, recovery handling, and persistent error messages.
 - Local package storage and proxy file management.
