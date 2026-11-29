@@ -18,7 +18,7 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 import { CardTitle } from "@/components/CardTitle";
 import { SignalStrength } from "@/components/SignalStrength";
-import type { DiscoveredTarget } from "@/lib/bluetooth";
+import { BOARD_NAMES, type DiscoveredTarget } from "@/lib/bluetooth";
 import { useT } from "@/lib/i18n";
 
 const PROFILE_LABEL: Record<number, string> = { 1: "433 MHz", 2: "868 MHz" };
@@ -112,7 +112,7 @@ export function TargetSection({
                   <Radio checked={selected} tabIndex={-1} size="small" sx={{ p: 0 }} slotProps={{ input: { "aria-hidden": true } }} />
                   <ListItemText
                     primary={hexId(target.targetId)}
-                    secondary={`${PROFILE_LABEL[target.profile] ?? t("profileN", { n: target.profile })} · ${target.rssi} dBm`}
+                    secondary={`${BOARD_NAMES[target.board] ? `${BOARD_NAMES[target.board]} · ` : ""}${PROFILE_LABEL[target.profile] ?? t("profileN", { n: target.profile })} · ${target.rssi} dBm`}
                     slotProps={{ primary: { sx: { fontFamily: "monospace", fontWeight: 600 } } }}
                   />
                   <SignalStrength rssi={target.rssi} />

@@ -5,7 +5,7 @@ import { DfuSession, encodeStartPayload, startErrorText, type DfuProgress } from
 import { translate } from "./i18n";
 import { GDFU_CHAR_UUIDS, ProxyState, type GdfuBle, type ProxyStatusFrame } from "./bluetooth";
 
-const target = { targetId: 1, profile: 1, rssi: -60, ttlSeconds: 5 };
+const target = { targetId: 1, profile: 1, rssi: -60, ttlSeconds: 5, board: 0 };
 const initData = new Uint8Array([1, 2, 3, 4]);
 const appData = new Uint8Array(192);
 

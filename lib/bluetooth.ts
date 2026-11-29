@@ -71,16 +71,31 @@ export function parseStatus(raw: DataView): ProxyStatusFrame | null {
 }
 
 /** One discovered target from the TARGET_DISCOVERY characteristic. */
+/** Board IDs from gdfu-bootloader docs/PROTOCOL_DFU_GFSK.md. Append only. */
+export const BOARD_NAMES: Record<number, string> = {
+  1: "Heltec T114",
+  2: "ProMicro nRF52840",
+  3: "SenseCAP Solar P1",
+  4: "RAK3401",
+  5: "RAK4631",
+  6: "XIAO nRF52840",
+  7: "XIAO nRF52840 Sense",
+};
+
 export interface DiscoveredTarget {
   targetId: number;
   profile: number;
   rssi: number;
   ttlSeconds: number;
+  /** Bootloader board ID (gdfu-bootloader docs/PROTOCOL_DFU_GFSK.md); 0 = unknown. */
+  board: number;
 }
 
 export function parseDiscovery(raw: DataView): DiscoveredTarget[] {
   const count = raw.getUint8(0);
   const targets: DiscoveredTarget[] = [];
+  // Newer proxies append count × [board_id:1] after the records; older ones don't.
+  const boardsAt = raw.byteLength >= 1 + count * 9 ? 1 + count * 8 : -1;
   for (let i = 0; i < count; i += 1) {
     const base = 1 + i * 8;
     if (base + 8 > raw.byteLength) {
@@ -91,6 +106,7 @@ export function parseDiscovery(raw: DataView): DiscoveredTarget[] {
       profile: raw.getUint8(base + 4),
       rssi: raw.getInt8(base + 5),
       ttlSeconds: raw.getUint16(base + 6, false),
+      board: boardsAt < 0 ? 0 : raw.getUint8(boardsAt + i),
     });
   }
   return targets;
