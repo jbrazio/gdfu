@@ -239,6 +239,42 @@ async function runFirmwarePackageTests(): Promise<void> {
   assert.equal(image.manifest.deviceRevision, 65535);
   assert.equal(image.sizeBytes, "firmware image bytes".length);
 
+  // SoftDevice + bootloader package: unlock revision 52840, sizes must split the image.
+  const sdBl = (revision: number, sdSize: number, blSize: number) =>
+    buildZip([
+      {
+        name: "manifest.json",
+        data: new TextEncoder().encode(
+          JSON.stringify({
+            manifest: {
+              dfu_version: 0.5,
+              softdevice_bootloader: {
+                bin_file: "sd_bl.bin",
+                dat_file: "sd_bl.dat",
+                sd_size: sdSize,
+                bl_size: blSize,
+                init_packet_data: {
+                  device_revision: revision,
+                  device_type: 82,
+                  firmware_crc16: crc16Nordic(new TextEncoder().encode("firmware image bytes")),
+                  softdevice_req: [65534],
+                },
+              },
+            },
+          }),
+        ),
+      },
+      { name: "sd_bl.dat", data: new TextEncoder().encode("init-packet") },
+      { name: "sd_bl.bin", data: new TextEncoder().encode("firmware image bytes") },
+    ]);
+  const sdBlImage = await parseFirmwareZip("sd_bl.zip", sdBl(52840, 12, 8));
+  assert.equal(sdBlImage.manifest.sdSize, 12);
+  assert.equal(sdBlImage.manifest.blSize, 8);
+  assert.equal(image.manifest.sdSize + image.manifest.blSize, 0);
+  await rejected(sdBl(65535, 12, 8), "SD/BL package needs the unlock revision");
+  await rejected(sdBl(52840, 12, 4), "SD/BL sizes must cover the image exactly");
+  await rejected(makePackage(82, 52840), "app package must not use the unlock revision");
+
   await rejected(makePackage(82, 0), "revision 0 must be rejected");
   await rejected(makePackage(82, 1), "revision 1 must be rejected");
   await rejected(makePackage(83, 65535), "unknown device type must be rejected");

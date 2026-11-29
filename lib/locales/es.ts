@@ -191,6 +191,7 @@ export const es: Record<MessageKey, string> = {
   errPostvalidation: "la postvalidación ha fallado: {reason}",
   errFinishNoAck: "FINISH no confirmado (tiempo de espera de la postvalidación)",
   errBootFallback: "el destino ha vuelto a su bootloader: la nueva imagen no se ha iniciado",
+  errBootloaderNotBack: "actualización del bootloader no confirmada: el destino no ha vuelto con el nuevo bootloader",
   errZipDuplicate: "entrada zip duplicada {name}",
   errZipTruncated: "entrada zip truncada",
   errZipDeflated: "la entrada zip {name} debe estar almacenada, no comprimida (deflate)",

@@ -191,6 +191,7 @@ export const ptBR: Record<MessageKey, string> = {
   errPostvalidation: "a pós-validação falhou: {reason}",
   errFinishNoAck: "FINISH sem confirmação (tempo limite da pós-validação)",
   errBootFallback: "o destino voltou ao bootloader: a nova imagem não inicializou",
+  errBootloaderNotBack: "atualização do bootloader não confirmada: o destino não voltou com o novo bootloader",
   errZipDuplicate: "entrada zip duplicada {name}",
   errZipTruncated: "entrada zip truncada",
   errZipDeflated: "a entrada zip {name} deve estar armazenada, não compactada (deflate)",
