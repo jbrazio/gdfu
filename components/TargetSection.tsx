@@ -21,7 +21,7 @@ import { SignalStrength } from "@/components/SignalStrength";
 import { BOARD_NAMES, type DiscoveredTarget } from "@/lib/bluetooth";
 import { useT } from "@/lib/i18n";
 
-const PROFILE_LABEL: Record<number, string> = { 1: "433 MHz", 2: "868 MHz" };
+const PROFILE_LABEL: Record<number, string> = { 1: "433 MHz", 2: "868 MHz", 3: "915 MHz" };
 const hexId = (id: number): string => `0x${id.toString(16).padStart(8, "0")}`;
 
 export function TargetSection({
