@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Added
 
+- You can import and flash SoftDevice and bootloader packages, such as the bootloader's `_s140_6.1.1.zip` release file. The app reports success when the target beacons again from its new bootloader. Flash an application afterwards. This needs the latest bootloader and proxy.
 - The target list shows each target's board model, such as Heltec T114, when its bootloader and the proxy report it.
 - The tutorial can be opened again from the About dialog.
 - Firmware ZIPs are accepted whatever `.dat` and `.bin` file names their `manifest.json` gives, so ZephCore and other renamed packages can be imported and flashed.

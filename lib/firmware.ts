@@ -31,6 +31,9 @@ export interface DfuManifest {
   applicationVersion: number;
   softdeviceReq: number[];
   firmwareCrc16: number | null;
+  /** SoftDevice and bootloader byte counts; both 0 for an application package. */
+  sdSize: number;
+  blSize: number;
 }
 
 export interface FirmwareImage {
@@ -111,6 +114,23 @@ export async function readZipEntries(file: ArrayBuffer): Promise<Map<string, Uin
 const KNOWN_DEVICE_TYPES = new Set([82]); // Heltec T114 (PCA10059-style type 0x52)
 // GFSK target family shared with the proxy validator (proxy/src/gdfu_file.h).
 const KNOWN_DEVICE_REVISIONS = new Set([65535]);
+// SoftDevice/bootloader packages carry the nRF52840 unlock revision instead.
+const SD_BL_DEVICE_REVISIONS = new Set([52840]);
+const IMAGE_SECTIONS = ["application", "softdevice_bootloader", "softdevice", "bootloader"] as const;
+
+interface ManifestSection {
+  bin_file?: unknown;
+  dat_file?: unknown;
+  sd_size?: unknown;
+  bl_size?: unknown;
+  init_packet_data?: {
+    device_type?: number;
+    device_revision?: number;
+    application_version?: number;
+    firmware_crc16?: number;
+    softdevice_req?: number[];
+  };
+}
 
 /**
  * The proxy reads these two names with a plain scanner: it rejects escapes and
@@ -136,18 +156,7 @@ export async function parseFirmwareZip(name: string, file: ArrayBuffer): Promise
   }
   let manifestText: string;
   let manifestJson: {
-    manifest?: {
-      application?: {
-        bin_file?: unknown;
-        dat_file?: unknown;
-        init_packet_data?: {
-          device_type?: number;
-          device_revision?: number;
-          application_version?: number;
-          firmware_crc16?: number;
-          softdevice_req?: number[];
-        };
-      };
+    manifest?: Partial<Record<(typeof IMAGE_SECTIONS)[number], ManifestSection>> & {
       dfu_version?: number;
     };
   };
@@ -157,8 +166,10 @@ export async function parseFirmwareZip(name: string, file: ArrayBuffer): Promise
   } catch {
     throw new FirmwareFormatError("errManifestJson");
   }
-  const datName = manifestJson.manifest?.application?.dat_file;
-  const binName = manifestJson.manifest?.application?.bin_file;
+  const sectionKey = IMAGE_SECTIONS.find((key) => manifestJson.manifest?.[key]);
+  const section = sectionKey ? manifestJson.manifest?.[sectionKey] : undefined;
+  const datName = section?.dat_file;
+  const binName = section?.bin_file;
   // Exactly three entries (manifest.json plus the two named files), pairwise distinct.
   if (
     typeof datName !== "string" ||
@@ -177,7 +188,7 @@ export async function parseFirmwareZip(name: string, file: ArrayBuffer): Promise
   if (!initData?.length || !appData) {
     throw new FirmwareFormatError("errPackageEntries");
   }
-  const packet = manifestJson.manifest?.application?.init_packet_data;
+  const packet = section?.init_packet_data;
   if (!packet) {
     throw new FirmwareFormatError("errManifestInit");
   }
@@ -188,7 +199,17 @@ export async function parseFirmwareZip(name: string, file: ArrayBuffer): Promise
     applicationVersion: packet.application_version ?? 0,
     softdeviceReq: packet.softdevice_req ?? [],
     firmwareCrc16: packet.firmware_crc16 ?? null,
+    sdSize: 0,
+    blSize: 0,
   };
+  if (sectionKey !== "application") {
+    const sizeOf = (value: unknown) => (Number.isInteger(value) && (value as number) >= 0 ? (value as number) : -1);
+    manifest.sdSize = sectionKey === "softdevice" ? appData.length : sizeOf(section?.sd_size ?? 0);
+    manifest.blSize = sectionKey === "bootloader" ? appData.length : sizeOf(section?.bl_size ?? 0);
+    if (manifest.sdSize < 0 || manifest.blSize < 0 || manifest.sdSize + manifest.blSize !== appData.length) {
+      throw new FirmwareFormatError("errPackageEntries");
+    }
+  }
   const computedCrc16 = crc16Nordic(appData);
   if (manifest.firmwareCrc16 !== null && manifest.firmwareCrc16 !== computedCrc16) {
     throw new FirmwareFormatError("errCrcMismatch", {
@@ -202,10 +223,11 @@ export async function parseFirmwareZip(name: string, file: ArrayBuffer): Promise
       supported: [...KNOWN_DEVICE_TYPES].join(", "),
     });
   }
-  if (!KNOWN_DEVICE_REVISIONS.has(manifest.deviceRevision)) {
+  const revisions = sectionKey === "application" ? KNOWN_DEVICE_REVISIONS : SD_BL_DEVICE_REVISIONS;
+  if (!revisions.has(manifest.deviceRevision)) {
     throw new FirmwareFormatError("errDeviceRevision", {
       value: manifest.deviceRevision,
-      supported: [...KNOWN_DEVICE_REVISIONS].join(", "),
+      supported: [...revisions].join(", "),
     });
   }
   if (appData.length === 0) {

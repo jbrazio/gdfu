@@ -213,6 +213,7 @@ const enGB = {
   errPostvalidation: "postvalidation failed: {reason}",
   errFinishNoAck: "FINISH not acknowledged (postvalidation timeout)",
   errBootFallback: "target fell back into its bootloader: the new image did not start",
+  errBootloaderNotBack: "bootloader update not confirmed: the target did not come back in its new bootloader",
   errZipDuplicate: "duplicate zip entry {name}",
   errZipTruncated: "truncated zip entry",
   errZipDeflated: "zip entry {name} must be stored, not deflated",

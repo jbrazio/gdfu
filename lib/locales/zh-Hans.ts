@@ -191,6 +191,7 @@ export const zhHans: Record<MessageKey, string> = {
   errPostvalidation: "后验证失败：{reason}",
   errFinishNoAck: "FINISH 未获确认（后验证超时）",
   errBootFallback: "目标已退回 bootloader：新镜像未能启动",
+  errBootloaderNotBack: "未能确认 bootloader 更新：目标未以新 bootloader 重新出现",
   errZipDuplicate: "重复的 zip 条目 {name}",
   errZipTruncated: "zip 条目已截断",
   errZipDeflated: "zip 条目 {name} 必须以存储方式保存，不能使用 deflate 压缩",

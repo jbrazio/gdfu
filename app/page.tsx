@@ -257,6 +257,8 @@ export default function Home() {
       target: selectedTarget,
       initData: image.initData,
       appData: image.appData,
+      sdSize: image.manifest.sdSize,
+      blSize: image.manifest.blSize,
       onProgress: (value) => {
         if (sessionRef.current !== session) {
           return;

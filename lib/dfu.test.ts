@@ -202,6 +202,48 @@ test("DfuSession fails when the target falls back into its bootloader", async ()
   assert.equal(phases.at(-1)?.phase, "failed");
 });
 
+test("DfuSession treats a returning beacon as success after a bootloader update", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(liveDiscovery)(ble);
+  const phases: DfuProgress[] = [];
+  const session = new DfuSession(ble as unknown as GdfuBle, {
+    target,
+    initData,
+    appData,
+    sdSize: 128,
+    blSize: 64,
+    bootVerifyTimeoutMs: 150,
+    onProgress: (value) => phases.push(value),
+  });
+
+  await session.run();
+  assert.equal(phases.at(-1)?.phase, "success");
+});
+
+test("DfuSession fails a bootloader update whose target never beacons again", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  const session = new DfuSession(ble as unknown as GdfuBle, {
+    target,
+    initData,
+    appData,
+    sdSize: 128,
+    blSize: 64,
+    bootVerifyTimeoutMs: 150,
+    onProgress: () => undefined,
+  });
+
+  await assert.rejects(session.run(), /bootloader update not confirmed/);
+});
+
+test("encodeStartPayload sets SoftDevice/bootloader mode and sizes", () => {
+  const view = new DataView(encodeStartPayload(0, 151016, 39000));
+  assert.equal(view.getUint8(0), 0x03);
+  assert.equal(view.getUint32(4, true), 151016);
+  assert.equal(view.getUint32(8, true), 39000);
+  assert.equal(view.getUint32(12, true), 0);
+});
+
 test("encodeStartPayload word-aligns the image size like the flasher", () => {
   const start = encodeStartPayload(193);
   assert.equal(new DataView(start).getUint32(12, true), 196);

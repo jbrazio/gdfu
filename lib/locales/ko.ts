@@ -191,6 +191,7 @@ export const ko: Record<MessageKey, string> = {
   errPostvalidation: "사후 검증 실패: {reason}",
   errFinishNoAck: "FINISH 응답 없음(사후 검증 시간 초과)",
   errBootFallback: "대상이 bootloader로 돌아갔습니다. 새 이미지가 시작되지 않았습니다",
+  errBootloaderNotBack: "bootloader 업데이트를 확인하지 못했습니다. 대상이 새 bootloader로 돌아오지 않았습니다",
   errZipDuplicate: "중복된 zip 항목 {name}",
   errZipTruncated: "잘린 zip 항목",
   errZipDeflated: "zip 항목 {name}은(는) deflate 압축이 아닌 저장 방식이어야 합니다",

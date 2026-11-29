@@ -32,15 +32,22 @@ export const MAX_QUEUE_CHUNKS = 8;
 const STATUS_FALLBACK_POLL_MS = 250;
 /** Boot-verify budget: reboot window + beacon interval + image boot margin. */
 export const BOOT_VERIFY_TIMEOUT_MS = 20000;
+/** Bootloader update: reboot window + SoftDevice swap + bootloader copy + beacons. */
+export const BOOTLOADER_VERIFY_TIMEOUT_MS = 60000;
 const DISCOVERY_POLL_MS = 1000;
 
 /** Nordic dfu_start_packet_t, packed little-endian "<B3xIII" (flasher). */
-export function encodeStartPayload(appSize: number): ArrayBuffer {
+export function encodeStartPayload(appSize: number, sdSize = 0, blSize = 0): ArrayBuffer {
   const buffer = new ArrayBuffer(16);
   const view = new DataView(buffer);
+  if (sdSize || blSize) {
+    // SoftDevice (0x01) and/or bootloader (0x02); never combined with an app.
+    view.setUint8(0, (sdSize ? 0x01 : 0) | (blSize ? 0x02 : 0));
+    view.setUint32(4, sdSize, true);
+    view.setUint32(8, blSize, true);
+    return buffer;
+  }
   view.setUint8(0, 0x04); // application-only update mode
-  view.setUint32(4, 0, true); // SoftDevice size
-  view.setUint32(8, 0, true); // bootloader size
   // Word-aligned size: the final chunk is 0xFF-padded to a flash word.
   view.setUint32(12, (appSize + 3) & ~3, true); // application size
   return buffer;
@@ -114,8 +121,11 @@ export interface DfuSessionOptions {
   target: DiscoveredTarget;
   /** Nordic init packet (device type, SoftDevice list, image CRC16). */
   initData: Uint8Array;
-  /** Application image bytes (word-aligned tail applied per chunk). */
+  /** Image bytes (word-aligned tail applied per chunk). */
   appData: Uint8Array;
+  /** SoftDevice/bootloader split of appData; omitted for an application. */
+  sdSize?: number;
+  blSize?: number;
   onProgress: (progress: DfuProgress) => void;
   /** Test seam: budget for the post-FINISH boot verify (default 20 s). */
   bootVerifyTimeoutMs?: number;
@@ -214,7 +224,10 @@ export class DfuSession {
   }
 
   async run(): Promise<void> {
-    const { target, initData, appData } = this.options;
+    const { target, initData, appData, sdSize = 0, blSize = 0 } = this.options;
+    // A SoftDevice/bootloader update leaves no app, so success is the new
+    // bootloader beaconing again rather than the beacon staying gone.
+    const bootloaderUpdate = sdSize > 0 || blSize > 0;
     const totalBytes = appData.length;
     let unsubscribe: () => Promise<void> = async () => undefined;
     try {
@@ -278,7 +291,7 @@ export class DfuSession {
       this.progress("starting", 0, 0);
       await this.ble.writeCharacteristic(
         GDFU_CHAR_UUIDS.command,
-        encodeCommand(Command.StartDfu, encodeStartPayload(totalBytes)),
+        encodeCommand(Command.StartDfu, encodeStartPayload(totalBytes, sdSize, blSize)),
       );
       const streaming = await this.waitForStatus(
         (frame) => frame.state === ProxyState.Streaming,
@@ -363,8 +376,11 @@ export class DfuSession {
       // now (START's ~9 s erase wait + streaming exceed the proxy's 15 s
       // discovery TTL), so any live entry is a fresh post-reboot beacon.
       const verifyDeadline =
-        Date.now() + (this.options.bootVerifyTimeoutMs ?? BOOT_VERIFY_TIMEOUT_MS);
-      while (Date.now() < verifyDeadline) {
+        Date.now() +
+        (this.options.bootVerifyTimeoutMs ??
+          (bootloaderUpdate ? BOOTLOADER_VERIFY_TIMEOUT_MS : BOOT_VERIFY_TIMEOUT_MS));
+      let bootloaderBack = false;
+      while (Date.now() < verifyDeadline && !bootloaderBack) {
         this.throwIfCancelled();
         try {
           const entries = parseDiscovery(
@@ -373,6 +389,10 @@ export class DfuSession {
           const beacon = entries.find(
             (entry) => entry.targetId === target.targetId && entry.ttlSeconds > 0,
           );
+          if (beacon && bootloaderUpdate) {
+            bootloaderBack = true;
+            continue;
+          }
           if (beacon) {
             throw new DfuFailure(
               "errBootFallback",
@@ -386,6 +406,9 @@ export class DfuSession {
           // transfer the target has already validated.
         }
         await sleep(Math.min(DISCOVERY_POLL_MS, Math.max(0, verifyDeadline - Date.now())));
+      }
+      if (bootloaderUpdate && !bootloaderBack) {
+        throw new DfuFailure("errBootloaderNotBack");
       }
       this.progress("success", confirmed, sentBytes);
     } catch (error) {
