@@ -58,8 +58,9 @@ The application sets the proxy's radio profile. The proxy handles the GFSK radio
 | --- | --- | --- |
 | `1` | 433.175 MHz | Yes |
 | `2` | 864.1 MHz | No |
+| `3` | 915 MHz | No |
 
-Both profiles use GFSK at 80 kbps, 28 kHz deviation, 187.2 kHz RX bandwidth, and a 32-bit preamble. The proxy profile must match the target bootloader's build-time profile and the radio hardware's frequency band.
+All profiles use GFSK at 80 kbps, 28 kHz deviation, 187.2 kHz RX bandwidth, and a 32-bit preamble. The proxy profile must match the target bootloader's build-time profile and the radio hardware's frequency band.
 
 ### Documentation
 

@@ -45,6 +45,7 @@ import { useErrorText, useT } from "@/lib/i18n";
 const PROFILE_LABEL: Record<number, string> = {
   1: "433 MHz",
   2: "868 MHz",
+  3: "915 MHz",
 };
 
 const TX_POWER_MIN = 10;
@@ -180,7 +181,7 @@ export function ProxySection({
     [ble, onRadioConfig],
   );
 
-  const profiles = [1, 2].filter((profile) => !caps || (caps.profilesMask & (1 << (profile - 1))) !== 0);
+  const profiles = [1, 2, 3].filter((profile) => !caps || (caps.profilesMask & (1 << (profile - 1))) !== 0);
 
   const applyProfile = useCallback(
     async (profile: number) => {
