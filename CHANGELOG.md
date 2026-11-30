@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. Format inspired
 
 ## [Unreleased]
 
+## [2026.11.49] - 2026-11-30
+
 ### Added
 
 - You can import and flash SoftDevice and bootloader packages, such as the bootloader's `_s140_6.1.1.zip` release file. The app reports success when the target beacons again from its new bootloader. Flash an application afterwards. This needs the latest bootloader and proxy.
