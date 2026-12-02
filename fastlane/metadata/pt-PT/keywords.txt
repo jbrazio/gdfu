@@ -1,1 +1,1 @@
-meshcore,firmware,DFU,OTA,nRF52840,GFSK,rádio,bootloader,actualização,BLE
+meshcore,OTA,nRF52,FSK,rádio,bootloader,actualização,BLE,LoRa,T114,RAK,Heltec

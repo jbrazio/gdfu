@@ -1,5 +1,7 @@
 import UIKit
 import Capacitor
+import CoreSpotlight
+import UniformTypeIdentifiers
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,8 +9,33 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        indexForSpotlight()
         return true
+    }
+
+    // Spotlight only matches the display name ("GFSK DFU"); this item adds search terms.
+    // Re-indexed on every launch (same identifier, so it replaces itself) to follow language changes.
+    private func indexForSpotlight() {
+        let terms: [String: (String, String)] = [ // lproj: (subtitle, localised keywords)
+            "en-GB": ("Updates over long distances", "firmware,update,radio"),
+            "pt-PT": ("Actualize a longa distância", "firmware,actualização,rádio"),
+            "pt-BR": ("Atualize longa distância", "firmware,atualização,rádio"),
+            "zh-Hans": ("远距离固件更新", "固件,更新,无线电,蓝牙"),
+            "fr": ("Mises à jour longue distance", "firmware,mise à jour,radio"),
+            "de": ("Updates über große Distanzen", "Firmware,Update,Funk"),
+            "ko": ("원거리 펌웨어 업데이트", "펌웨어,업데이트,무선"),
+            "es": ("Actualice larga distancia", "firmware,actualización,radio"),
+        ]
+        let (subtitle, local) = terms[Bundle.main.preferredLocalizations.first ?? ""] ?? terms["en-GB"]!
+        let attributes = CSSearchableItemAttributeSet(contentType: .content)
+        attributes.title = "GFSK DFU"
+        attributes.contentDescription = subtitle
+        attributes.keywords = (local + ",GFSK,FSK,DFU,OTA,meshcore,nRF52,bootloader,BLE,LoRa,T114,RAK,Heltec")
+            .components(separatedBy: ",")
+        let item = CSSearchableItem(uniqueIdentifier: "app", domainIdentifier: nil, attributeSet: attributes)
+        CSSearchableIndex.default().indexSearchableItems([item]) { error in
+            if let error { print("Spotlight indexing failed: \(error)") }
+        }
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
