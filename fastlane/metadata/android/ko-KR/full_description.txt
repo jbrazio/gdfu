@@ -1,5 +1,7 @@
 nRF52840 기기를 원거리에서 업데이트합니다. 일반적인 Bluetooth 및 Wi-Fi OTA는 기기에서 몇 미터 이내에서만 작동하지만, GFSK DFU는 장거리 sub-GHz 무선 링크로 firmware를 전송하므로 BLE 또는 Wi-Fi의 도달 범위를 훨씬 넘어서는 기기도 업데이트할 수 있습니다.
 
+Heltec T114, RAK4631 등 nRF52 보드를 지원하며, MeshCore를 실행하는 보드도 포함됩니다.
+
 GFSK DFU는 GDFU firmware 업데이트 솔루션의 전용 앱입니다. 휴대폰은 Bluetooth를 통해 GDFU proxy와 통신하고, proxy는 GFSK 무선 링크를 통해 대상 기기로 업데이트를 전달합니다. 앱은 기기를 검색하고, firmware 패키지를 검증한 후 업데이트를 전송합니다. 기기가 가까이 있는 경우에는 Bluetooth Low Energy를 통해 직접 업데이트할 수도 있습니다.
 
 참고: 이 앱을 사용하려면 GDFU 호환 하드웨어가 필요합니다. 즉, GDFU bootloader가 설치된 nRF52840 대상 기기와 장거리 업데이트를 위한 GDFU proxy가 필요합니다(proxy가 없으면 Bluetooth를 통해 가까운 기기만 업데이트할 수 있습니다). 해당 하드웨어가 없으면 앱을 활용할 수 없습니다.

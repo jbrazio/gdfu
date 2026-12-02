@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. Format inspired
 
 ## [Unreleased]
 
+### Added
+
+- On iOS, searching Spotlight for firmware, meshcore, LoRa, nRF52 and similar terms now finds the app.
+
 ## [2026.11.49] - 2026-11-30
 
 ### Added
