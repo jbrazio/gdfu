@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. Format inspired
 
 ## [Unreleased]
 
+## [2026.12.52] - 2026-12-08
+
 ### Added
 
 - Meshtastic is a new firmware source. It lists the latest stable release and the four latest pre-releases, newest first, with packages for the boards the GDFU bootloader supports.
