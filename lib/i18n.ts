@@ -75,6 +75,7 @@ const enGB = {
   source: "Source",
   sourceLusofw: "LusoFW (meshcore.pt)",
   sourceCommunity: "Community (meshcore.io)",
+  sourceMeshtastic: "Meshtastic (meshtastic.org)",
   listReleases: "List releases",
   importFile: "Import ZIP",
   release: "Release",

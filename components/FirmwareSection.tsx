@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Firmware library card: GitHub releases (Lusofw + MeshCore repeater),
+ * Firmware library card: GitHub releases (Lusofw + MeshCore repeater, Meshtastic),
  * offline saved images (IndexedDB), and local file import — all validated
  * through parseFirmwareZip before selection.
  */
@@ -37,7 +37,6 @@ import {
   FIRMWARE_SOURCES,
   deleteOfflineImage,
   downloadReleaseAsset,
-  fetchReleases,
   getStableRelease,
   listOfflineImages,
   isFirmwareSourceCurrent,
@@ -57,6 +56,7 @@ import { useErrorText, useT, type MessageKey } from "@/lib/i18n";
 const ORIGIN_LABEL: Record<ImageOrigin, MessageKey> = {
   lusofw: "sourceLusofw",
   meshcore: "sourceCommunity",
+  meshtastic: "sourceMeshtastic",
   import: "originImport",
   proxy: "originProxy",
 };
@@ -117,7 +117,7 @@ export function FirmwareSection({
     setBusy(t("fetchingReleases"));
     setError(null);
     try {
-      const result = await fetchReleases(source.repo, source.assetFilter);
+      const result = await source.load();
       if (!isFirmwareSourceCurrent(requestedSourceId, sourceIdRef.current)) {
         return;
       }
@@ -407,7 +407,7 @@ export function FirmwareSection({
                 >
                   {(release?.assets ?? []).map((entry) => (
                     <MenuItem key={entry.id} value={entry.name}>
-                      <ListItemText primary={splitFirmwareName(entry.name).board} secondary={formatSize(entry.size)} />
+                      <ListItemText primary={splitFirmwareName(entry.name).board} secondary={entry.size ? formatSize(entry.size) : undefined} />
                     </MenuItem>
                   ))}
                 </Select>

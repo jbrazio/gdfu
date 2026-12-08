@@ -58,6 +58,7 @@ export const de: Record<MessageKey, string> = {
   source: "Quelle",
   sourceLusofw: "LusoFW (meshcore.pt)",
   sourceCommunity: "Community (meshcore.io)",
+  sourceMeshtastic: "Meshtastic (meshtastic.org)",
   listReleases: "Versionen auflisten",
   importFile: "ZIP importieren",
   release: "Version",

@@ -302,7 +302,7 @@ export function endEllipsis(value: string, maxLength: number): string {
  * ponytail: relies on release asset naming ("<board>-<x.y.z>…"); other names show in full with no version.
  */
 export function splitFirmwareName(name: string): { board: string; version: string | null } {
-  const base = name.replace(/\.zip$/i, "");
+  const base = name.replace(/\.zip$/i, "").replace(/^firmware-/, "");
   const match = /^(.+?)[-_]v?(\d+\.\d+\.\d+(?:-rc\d+)?)/.exec(base);
   return match ? { board: match[1].replaceAll("_", " "), version: match[2] } : { board: base.replaceAll("_", " "), version: null };
 }
@@ -334,28 +334,16 @@ export function isRepeaterAsset(name: string): boolean {
 
 /** Repositories served by the in-app firmware library. */
 export const FIRMWARE_SOURCES = [
-  {
-    id: "lusofw",
-    label: "LusoFW (meshcore.pt)",
-    repo: "Meshcore-Portugal/lusofw",
-    assetFilter: isRepeaterAsset,
-  },
-  {
-    id: "meshcore",
-    label: "Community (meshcore.io)",
-    repo: "meshcore-dev/MeshCore",
-    assetFilter: isRepeaterAsset,
-  },
+  { id: "lusofw", load: () => fetchReleases("Meshcore-Portugal/lusofw", isRepeaterAsset) },
+  { id: "meshcore", load: () => fetchReleases("meshcore-dev/MeshCore", isRepeaterAsset) },
+  { id: "meshtastic", load: fetchMeshtasticReleases },
 ] as const;
 
 export function getStableRelease(releases: RemoteRelease[]): RemoteRelease | undefined {
   return releases.find((release) => !release.prerelease);
 }
 
-export async function fetchReleases(
-  repo: string,
-  assetFilter: (name: string) => boolean,
-): Promise<RemoteRelease[]> {
+async function fetchGithubReleases(repo: string): Promise<GithubRelease[]> {
   const response = await fetch(`https://api.github.com/repos/${repo}/releases`, {
     headers: { Accept: "application/vnd.github+json" },
   });
@@ -365,7 +353,14 @@ export async function fetchReleases(
     }
     throw new FirmwareFormatError("errReleasesHttp", { status: response.status });
   }
-  const releases = (await response.json()) as GithubRelease[];
+  return (await response.json()) as GithubRelease[];
+}
+
+export async function fetchReleases(
+  repo: string,
+  assetFilter: (name: string) => boolean,
+): Promise<RemoteRelease[]> {
+  const releases = await fetchGithubReleases(repo);
   return releases.map((release) => ({
     id: release.id,
     tagName: release.tag_name,
@@ -382,6 +377,69 @@ export async function fetchReleases(
         downloadUrl: asset.browser_download_url,
       })),
   })).filter((release) => release.assets.length > 0);
+}
+
+const MESHTASTIC_FILES = "https://raw.githubusercontent.com/meshtastic/meshtastic.github.io/master";
+
+/**
+ * Meshtastic build names for the boards with a GDFU bootloader (BOARD_NAMES in lib/bluetooth.ts).
+ * ponytail: hand-kept map; add a row when gdfu-bootloader gains a board.
+ */
+export const MESHTASTIC_BOARDS = new Set([
+  "heltec-mesh-node-t114", // heltec_t114
+  "nrf52_promicro_diy_tcxo", // promicro_nrf52840
+  "seeed_solar_node", // sensecap_solar_p1
+  "rak3401-1watt", // wiscore_rak3401
+  "rak4631", // wiscore_rak4631_board
+  "seeed_xiao_nrf52840_kit", // xiao_nrf52840_ble, xiao_nrf52840_ble_sense
+]);
+
+/**
+ * Newest stable plus the 4 newest prereleases of meshtastic/firmware, newest first. Releases only ship a
+ * 60 MB all-board nRF52 bundle, so per-board DFU zips come from Meshtastic's unpacked mirror (CORS-enabled).
+ * ponytail: releases missing from the mirror are skipped; read the bundle instead if the mirror goes away.
+ */
+export async function fetchMeshtasticReleases(): Promise<RemoteRelease[]> {
+  const releases = (await fetchGithubReleases("meshtastic/firmware"))
+    .sort((a, b) => b.published_at.localeCompare(a.published_at));
+  const picked: RemoteRelease[] = [];
+  const wanted = { stable: 1, pre: 4 };
+  for (const release of releases) {
+    const kind = release.prerelease ? "pre" : "stable";
+    if (wanted[kind] === 0) {
+      continue;
+    }
+    const version = release.tag_name.replace(/^v/, "");
+    const base = `${MESHTASTIC_FILES}/firmware-${version}`;
+    const response = await fetch(`${base}/firmware-${version}.json`);
+    if (!response.ok) {
+      continue;
+    }
+    const { targets } = (await response.json()) as { targets: { board: string; platform: string }[] };
+    const assets = targets
+      .filter((target) => MESHTASTIC_BOARDS.has(target.board))
+      .sort((a, b) => a.board.localeCompare(b.board))
+      .map((target, index) => {
+        const name = `firmware-${target.board}-${version}-ota.zip`;
+        return { id: release.id * 1000 + index, name, size: 0, downloadUrl: `${base}/${name}` };
+      });
+    if (assets.length === 0) {
+      continue;
+    }
+    wanted[kind] -= 1;
+    picked.push({
+      id: release.id,
+      tagName: release.tag_name,
+      name: release.name ?? release.tag_name,
+      publishedAt: release.published_at,
+      prerelease: release.prerelease,
+      assets,
+    });
+    if (wanted.stable + wanted.pre === 0) {
+      break;
+    }
+  }
+  return picked;
 }
 
 export function decodeNativeDownload(data: unknown): ArrayBuffer {
@@ -435,7 +493,7 @@ function openLibrary(): Promise<IDBDatabase> {
 }
 
 /** Where a saved file came from: a FIRMWARE_SOURCES id, a local import, or the proxy. */
-export type ImageOrigin = "lusofw" | "meshcore" | "import" | "proxy";
+export type ImageOrigin = "lusofw" | "meshcore" | "meshtastic" | "import" | "proxy";
 
 export interface StoredImage {
   name: string;

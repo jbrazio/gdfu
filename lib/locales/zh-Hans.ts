@@ -58,6 +58,7 @@ export const zhHans: Record<MessageKey, string> = {
   source: "来源",
   sourceLusofw: "LusoFW (meshcore.pt)",
   sourceCommunity: "社区 (meshcore.io)",
+  sourceMeshtastic: "Meshtastic (meshtastic.org)",
   listReleases: "列出版本",
   importFile: "导入 ZIP",
   release: "版本",

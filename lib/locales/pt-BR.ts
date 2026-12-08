@@ -58,6 +58,7 @@ export const ptBR: Record<MessageKey, string> = {
   source: "Origem",
   sourceLusofw: "LusoFW (meshcore.pt)",
   sourceCommunity: "Comunidade (meshcore.io)",
+  sourceMeshtastic: "Meshtastic (meshtastic.org)",
   listReleases: "Listar versões",
   importFile: "Importar ZIP",
   release: "Versão",
