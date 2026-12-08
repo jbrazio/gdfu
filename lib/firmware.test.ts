@@ -12,6 +12,7 @@ import {
   splitFirmwareName,
   splitBoardRole,
   fetchReleases,
+  fetchMeshtasticReleases,
   getStableRelease,
   isRepeaterAsset,
 } from "./firmware";
@@ -229,6 +230,25 @@ async function runFirmwarePackageTests(): Promise<void> {
     const repeaterReleases = await fetchReleases("meshcore-dev/MeshCore", isRepeaterAsset);
     assert.deepEqual(repeaterReleases.map((release) => release.tagName), ["repeater-v1.19.0-rc2", "repeater-v1.18.0"]);
     assert.equal(getStableRelease(repeaterReleases)?.tagName, "repeater-v1.18.0");
+
+    // Meshtastic: newest stable + 4 newest prereleases, newest first; GDFU boards only; unmirrored skipped.
+    const mt = [
+      ["v2.8.4.aaa", true, "2026-12-06"], ["v2.8.3.bbb", true, "2026-11-30"], ["v2.8.2.ccc", true, "2026-11-04"],
+      ["v2.8.1.ddd", true, "2026-10-01"], ["v2.8.0.eee", true, "2026-09-01"], ["v2.7.26.fff", false, "2026-06-24"],
+      ["v2.7.25.ggg", true, "2026-06-10"], ["v2.7.15.hhh", false, "2025-11-19"],
+    ].map(([tag, prerelease, date], id) => ({ id, tag_name: tag, name: null, published_at: date, prerelease, assets: [] }));
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("api.github.com")) return new Response(JSON.stringify([...mt].reverse()));
+      if (url.includes("2.8.2.ccc")) return new Response("", { status: 404 });
+      return new Response(JSON.stringify({ targets: [{ board: "heltec-mesh-node-t114", platform: "nrf52840" }, { board: "heltec-v3", platform: "esp32s3" }, { board: "t-echo", platform: "nrf52840" }] }));
+    };
+    const meshtastic = await fetchMeshtasticReleases();
+    assert.deepEqual(meshtastic.map((release) => release.tagName), ["v2.8.4.aaa", "v2.8.3.bbb", "v2.8.1.ddd", "v2.8.0.eee", "v2.7.26.fff"]);
+    assert.deepEqual(meshtastic[0].assets.map((asset) => asset.downloadUrl), [
+      "https://raw.githubusercontent.com/meshtastic/meshtastic.github.io/master/firmware-2.8.4.aaa/firmware-heltec-mesh-node-t114-2.8.4.aaa-ota.zip",
+    ]);
+    assert.deepEqual(splitFirmwareName(meshtastic[0].assets[0].name), { board: "heltec-mesh-node-t114", version: "2.8.4" });
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -58,6 +58,7 @@ export const ko: Record<MessageKey, string> = {
   source: "소스",
   sourceLusofw: "LusoFW (meshcore.pt)",
   sourceCommunity: "커뮤니티 (meshcore.io)",
+  sourceMeshtastic: "Meshtastic (meshtastic.org)",
   listReleases: "릴리스 목록",
   importFile: "ZIP 가져오기",
   release: "릴리스",
