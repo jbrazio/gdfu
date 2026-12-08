@@ -24,7 +24,7 @@ import { theme } from "@/theme";
 
 const WEBSITE = "https://meshcore.pt";
 const AUTHOR = "João Brázio (kasvoton)";
-const THANKS = "Miguel Santos (Mike05), Mast3Rij0, César Coelho, Miguel Bento, José Alves";
+const THANKS = "Miguel Santos (Mike05), Mast3Rij0, César Coelho, Miguel Bento, José Alves, Fernando Nunes";
 const credits: { name: string; license: string }[] = JSON.parse(process.env.NEXT_PUBLIC_CREDITS ?? "[]");
 // One line per licence: "MIT: next, react, …" (Object.groupBy is ES2024; reduce keeps older WebViews happy).
 const byLicence = Object.entries(
