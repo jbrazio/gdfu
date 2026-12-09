@@ -53,6 +53,32 @@ export function encodeStartPayload(appSize: number, sdSize = 0, blSize = 0): Arr
   return buffer;
 }
 
+/** FINISH_DFU flags bit: activate a bootloader that is not a GFSK build. */
+export const FINISH_FORCE_BOOTLOADER = 0x01;
+
+const GFSK_MARKER = new TextEncoder().encode("GDFU-RF:");
+
+/**
+ * True when the bootloader in an SoftDevice/bootloader image is a GDFU GFSK
+ * build (it carries the "GDFU-RF:" marker the target checks at FINISH).
+ * Flashing one without it (stock BLE, OTAFIX) removes radio DFU.
+ */
+export function bootloaderKeepsRadioDfu(appData: Uint8Array, sdSize: number, blSize: number): boolean {
+  if (blSize === 0) {
+    return true;
+  }
+  const bl = appData.subarray(sdSize, sdSize + blSize);
+  outer: for (let i = 0; i + GFSK_MARKER.length <= bl.length; i++) {
+    for (let j = 0; j < GFSK_MARKER.length; j++) {
+      if (bl[i + j] !== GFSK_MARKER[j]) {
+        continue outer;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 export function encodeCommand(command: number, payload?: ArrayBuffer): ArrayBuffer {
   const body = payload ?? new ArrayBuffer(0);
   const buffer = new ArrayBuffer(1 + body.byteLength);
@@ -101,9 +127,9 @@ export interface DfuProgress {
   error: unknown;
 }
 
-/** Protocol error code as a translatable message (dfuErr0–14). */
+/** Protocol error code as a translatable message (dfuErr0–15). */
 export function errorText(code: number): Message {
-  return code >= 0 && code <= 14
+  return code >= 0 && code <= 15
     ? { key: `dfuErr${code}` as MessageKey }
     : { key: "errUnknown", params: { code } };
 }
@@ -126,6 +152,8 @@ export interface DfuSessionOptions {
   /** SoftDevice/bootloader split of appData; omitted for an application. */
   sdSize?: number;
   blSize?: number;
+  /** Let the target activate a bootloader without the GFSK marker (user-confirmed downgrade). */
+  forceBootloader?: boolean;
   onProgress: (progress: DfuProgress) => void;
   /** Test seam: budget for the post-FINISH boot verify (default 20 s). */
   bootVerifyTimeoutMs?: number;
@@ -357,7 +385,10 @@ export class DfuSession {
 
       // 6. FINISH_DFU: CRC16 postvalidation and bank activation on target.
       this.progress("finishing", confirmed, sentBytes);
-      await this.ble.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.FinishDfu));
+      await this.ble.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(
+        Command.FinishDfu,
+        this.options.forceBootloader ? new Uint8Array([FINISH_FORCE_BOOTLOADER]).buffer : undefined,
+      ));
       const finished = await this.waitForStatus(
         (frame) => frame.state === ProxyState.Idle && frame.lastError === 0,
         15000,
@@ -389,7 +420,9 @@ export class DfuSession {
           const beacon = entries.find(
             (entry) => entry.targetId === target.targetId && entry.ttlSeconds > 0,
           );
-          if (beacon && bootloaderUpdate) {
+          // A forced (non-GDFU) bootloader never beacons over GFSK: a beacon
+          // then means the old GDFU bootloader is still running.
+          if (beacon && bootloaderUpdate && !this.options.forceBootloader) {
             bootloaderBack = true;
             continue;
           }
@@ -407,7 +440,7 @@ export class DfuSession {
         }
         await sleep(Math.min(DISCOVERY_POLL_MS, Math.max(0, verifyDeadline - Date.now())));
       }
-      if (bootloaderUpdate && !bootloaderBack) {
+      if (bootloaderUpdate && !bootloaderBack && !this.options.forceBootloader) {
         throw new DfuFailure("errBootloaderNotBack");
       }
       this.progress("success", confirmed, sentBytes);

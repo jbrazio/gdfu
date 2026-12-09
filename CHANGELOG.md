@@ -4,8 +4,13 @@ All notable changes to this project are documented in this file. Format inspired
 
 ## [Unreleased]
 
+### Added
+
+- You can now flash a bootloader that is not a GDFU build, such as OTAFIX, over radio after confirming. The target loses radio DFU afterwards. This needs the matching proxy and bootloader updates.
+
 ### Fixed
 
+- A refused bootloader package now explains that it is not a GFSK build for the target, instead of reporting invalid image metadata.
 - Leaving the proxy storage screen no longer sometimes clears the proxy details, selected target or chosen firmware.
 
 ## [2026.12.52] - 2026-12-08

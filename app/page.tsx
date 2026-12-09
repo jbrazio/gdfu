@@ -39,7 +39,7 @@ import {
   type NativeBleReadiness,
   type RadioConfig,
 } from "@/lib/bluetooth";
-import { DfuSession, type DfuProgress } from "@/lib/dfu";
+import { bootloaderKeepsRadioDfu, DfuSession, type DfuProgress } from "@/lib/dfu";
 import type { FirmwareImage } from "@/lib/firmware";
 import type { ProxyStorage } from "@/lib/proxyFiles";
 import { AppError, useT } from "@/lib/i18n";
@@ -251,14 +251,20 @@ export default function Home() {
     if (!ble || !selectedTarget || !image) {
       return;
     }
+    const { sdSize, blSize } = image.manifest;
+    const forceBootloader = !bootloaderKeepsRadioDfu(image.appData, sdSize, blSize);
+    if (forceBootloader && !window.confirm(t("confirmBootloaderDowngrade"))) {
+      return;
+    }
     stopDiscovery();
     setSessionError(null);
     const session = new DfuSession(ble, {
       target: selectedTarget,
       initData: image.initData,
       appData: image.appData,
-      sdSize: image.manifest.sdSize,
-      blSize: image.manifest.blSize,
+      sdSize,
+      blSize,
+      forceBootloader,
       onProgress: (value) => {
         if (sessionRef.current !== session) {
           return;
@@ -277,7 +283,7 @@ export default function Home() {
         setSessionError(error);
       }
     }
-  }, [selectedTarget, image, stopDiscovery]);
+  }, [selectedTarget, image, stopDiscovery, t]);
 
   const handleCancelDfu = useCallback(() => {
     sessionRef.current?.cancel();
