@@ -336,6 +336,7 @@ export function isRepeaterAsset(name: string): boolean {
 export const FIRMWARE_SOURCES = [
   { id: "lusofw", load: () => fetchReleases("Meshcore-Portugal/lusofw", isRepeaterAsset) },
   { id: "meshcore", load: () => fetchReleases("meshcore-dev/MeshCore", isRepeaterAsset) },
+  { id: "zephcore", load: () => fetchReleases("liquidraver/ZephCore", isRepeaterAsset) },
   { id: "meshtastic", load: fetchMeshtasticReleases },
 ] as const;
 
@@ -493,7 +494,7 @@ function openLibrary(): Promise<IDBDatabase> {
 }
 
 /** Where a saved file came from: a FIRMWARE_SOURCES id, a local import, or the proxy. */
-export type ImageOrigin = "lusofw" | "meshcore" | "meshtastic" | "import" | "proxy";
+export type ImageOrigin = "lusofw" | "meshcore" | "zephcore" | "meshtastic" | "import" | "proxy";
 
 export interface StoredImage {
   name: string;
