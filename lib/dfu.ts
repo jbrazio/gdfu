@@ -420,7 +420,9 @@ export class DfuSession {
           const beacon = entries.find(
             (entry) => entry.targetId === target.targetId && entry.ttlSeconds > 0,
           );
-          if (beacon && bootloaderUpdate) {
+          // A forced (non-GDFU) bootloader never beacons over GFSK: a beacon
+          // then means the old GDFU bootloader is still running.
+          if (beacon && bootloaderUpdate && !this.options.forceBootloader) {
             bootloaderBack = true;
             continue;
           }
@@ -438,7 +440,7 @@ export class DfuSession {
         }
         await sleep(Math.min(DISCOVERY_POLL_MS, Math.max(0, verifyDeadline - Date.now())));
       }
-      if (bootloaderUpdate && !bootloaderBack) {
+      if (bootloaderUpdate && !bootloaderBack && !this.options.forceBootloader) {
         throw new DfuFailure("errBootloaderNotBack");
       }
       this.progress("success", confirmed, sentBytes);

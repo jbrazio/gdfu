@@ -398,3 +398,19 @@ for (const forceBootloader of [false, true]) {
     assert.deepEqual(finish?.bytes, forceBootloader ? [5, 1] : [5]);
   });
 }
+
+test("forced bootloader downgrade succeeds without a GFSK beacon and fails if one returns", async () => {
+  for (const [discovery, expectFailure] of [[emptyDiscovery, false], [liveDiscovery, true]] as const) {
+    const ble = new FakeBle();
+    discoveryAfterSelection(discovery)(ble);
+    const run = new DfuSession(ble as unknown as GdfuBle, {
+      target, initData, appData, sdSize: 96, blSize: 96, forceBootloader: true,
+      bootVerifyTimeoutMs: 50, onProgress: () => {},
+    }).run();
+    if (expectFailure) {
+      await assert.rejects(run, (error: unknown) => (error as { key?: string }).key === "errBootFallback");
+    } else {
+      await run;
+    }
+  }
+});
