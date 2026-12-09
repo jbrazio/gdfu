@@ -363,20 +363,19 @@ export default function Home() {
     );
   }
 
-  if (view === "storage" && connected) {
-    return (
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
-        <StorageManager ble={bleRef} onClose={() => setView("main")} onStorage={setProxyStorage} />
-      </ThemeProvider>
-    );
-  }
+  // Hide the main view instead of unmounting it. A remount drops card state and
+  // re-reads the proxy, and a failed read during BLE traffic blanks the proxy card.
+  const showStorage = view === "storage" && connected;
 
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Tutorial />
-      <Stack spacing={2} sx={{ maxWidth: 720, mx: "auto", p: 2, pb: 6 }}>
+      {showStorage ? (
+        <StorageManager ble={bleRef} onClose={() => setView("main")} onStorage={setProxyStorage} />
+      ) : (
+        <Tutorial />
+      )}
+      <Stack spacing={2} sx={{ maxWidth: 720, mx: "auto", p: 2, pb: 6, display: showStorage ? "none" : undefined }}>
         <ProxySection
           connection={connection}
           ble={bleRef}
@@ -393,7 +392,7 @@ export default function Home() {
           storage={proxyStorage}
           onStorage={setProxyStorage}
           onRadioConfig={setRadioConfig}
-          dfuActive={dfuActive}
+          dfuActive={dfuActive || showStorage}
         />
         <TargetSection
           connected={connected}

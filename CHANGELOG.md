@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. Format inspired
 
 ## [Unreleased]
 
+### Fixed
+
+- Leaving the proxy storage screen no longer sometimes clears the proxy details, selected target or chosen firmware.
+
 ## [2026.12.52] - 2026-12-08
 
 ### Added
