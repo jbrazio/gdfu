@@ -8,6 +8,7 @@ import {
   nativeBleReadiness,
   isTargetProfileCompatible,
   shouldReportDisconnect,
+  isNativeNotConnected,
   parseDiscovery,
   proxyScanOptions,
   GDFU_SERVICE_UUID,
@@ -108,3 +109,6 @@ if (typeof process !== "undefined" && process.argv[1]?.endsWith("compatibility.t
   runCompatibilityTests();
   console.log("compatibility tests passed");
 }
+
+assert.ok(isNativeNotConnected(new Error("Not connected to device.")), "plugin rejection means the link dropped");
+assert.ok(!isNativeNotConnected(new Error("Read timeout.")), "other GATT errors keep the link");

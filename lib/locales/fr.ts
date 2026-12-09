@@ -37,6 +37,7 @@ export const fr: Record<MessageKey, string> = {
   updateHelp: "Envoyez le firmware à l'appareil par liaison radio.",
   startUpdate: "Lancer la mise à jour",
   retryUpdate: "Réessayer",
+  flashAnother: "Flasher une autre cible",
   cancelUpdate: "Annuler la mise à jour",
   targetLabel: "Cible",
   dfuBytes: "{confirmed} sur {total} envoyés",

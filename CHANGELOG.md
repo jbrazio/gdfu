@@ -8,10 +8,16 @@ All notable changes to this project are documented in this file. Format inspired
 
 - You can now flash a bootloader that is not a GDFU build, such as OTAFIX, over radio after confirming. The target loses radio DFU afterwards. This needs the matching proxy and bootloader updates.
 
+### Changed
+
+- After a successful update, the time taken and bytes transferred stay on screen. The button becomes "Flash another target", which clears the target and firmware choices but keeps the proxy connected.
+
 ### Fixed
 
 - A refused bootloader package now explains that it is not a GFSK build for the target, instead of reporting invalid image metadata.
 - Leaving the proxy storage screen no longer sometimes clears the proxy details, selected target or chosen firmware.
+- If the proxy link drops while the app is in the background, the app now shows it as disconnected instead of reporting "Not connected to device" on retry.
+- Disconnecting from the proxy now clears the target list, chosen firmware and update progress.
 
 ## [2026.12.52] - 2026-12-08
 

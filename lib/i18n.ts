@@ -53,6 +53,7 @@ const enGB = {
   updateHelp: "Send the firmware to the device over the air.",
   startUpdate: "Start update",
   retryUpdate: "Try again",
+  flashAnother: "Flash another target",
   cancelUpdate: "Cancel update",
   targetLabel: "Target",
   dfuBytes: "{confirmed} of {total} sent",

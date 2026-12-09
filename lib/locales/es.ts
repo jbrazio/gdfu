@@ -37,6 +37,7 @@ export const es: Record<MessageKey, string> = {
   updateHelp: "Envíe el firmware al dispositivo de forma inalámbrica.",
   startUpdate: "Iniciar actualización",
   retryUpdate: "Reintentar",
+  flashAnother: "Flashear otro destino",
   cancelUpdate: "Cancelar actualización",
   targetLabel: "Destino",
   dfuBytes: "{confirmed} de {total} enviados",

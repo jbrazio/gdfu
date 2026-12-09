@@ -37,6 +37,7 @@ export const ko: Record<MessageKey, string> = {
   updateHelp: "Firmware를 무선으로 기기에 전송합니다.",
   startUpdate: "업데이트 시작",
   retryUpdate: "다시 시도",
+  flashAnother: "다른 타깃 플래시",
   cancelUpdate: "업데이트 취소",
   targetLabel: "대상",
   dfuBytes: "{total} 중 {confirmed} 전송됨",

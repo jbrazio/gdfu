@@ -64,6 +64,7 @@ export function DfuSection({
   incompatibility,
   onStart,
   onCancel,
+  onFlashAnother,
 }: {
   canStart: boolean;
   active: boolean;
@@ -75,6 +76,7 @@ export function DfuSection({
   incompatibility: string | null;
   onStart: () => void;
   onCancel: () => void;
+  onFlashAnother: () => void;
 }): React.ReactElement {
   const t = useT();
   const errorText = useErrorText();
@@ -186,6 +188,10 @@ export function DfuSection({
         {active ? (
           <Button variant="outlined" color="error" size="large" fullWidth startIcon={<CloseIcon />} onClick={onCancel}>
             {t("cancelUpdate")}
+          </Button>
+        ) : phase === "success" ? (
+          <Button variant="contained" size="large" fullWidth startIcon={<SystemUpdateAltIcon />} onClick={onFlashAnother}>
+            {t("flashAnother")}
           </Button>
         ) : (
           <Button variant="contained" size="large" fullWidth startIcon={<SystemUpdateAltIcon />} onClick={handleStart} disabled={!canStart}>

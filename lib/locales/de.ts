@@ -37,6 +37,7 @@ export const de: Record<MessageKey, string> = {
   updateHelp: "Übertragen Sie die Firmware drahtlos auf das Gerät.",
   startUpdate: "Update starten",
   retryUpdate: "Erneut versuchen",
+  flashAnother: "Weiteres Ziel flashen",
   cancelUpdate: "Update abbrechen",
   targetLabel: "Ziel",
   dfuBytes: "{confirmed} von {total} gesendet",
