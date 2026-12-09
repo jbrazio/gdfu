@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DfuSession, encodeStartPayload, startErrorText, type DfuProgress } from "./dfu";
+import { bootloaderKeepsRadioDfu, DfuSession, encodeStartPayload, errorText, startErrorText, type DfuProgress } from "./dfu";
 import { translate } from "./i18n";
 import { GDFU_CHAR_UUIDS, ProxyState, type GdfuBle, type ProxyStatusFrame } from "./bluetooth";
 
@@ -10,7 +10,7 @@ const initData = new Uint8Array([1, 2, 3, 4]);
 const appData = new Uint8Array(192);
 
 class FakeBle {
-  readonly writes: { uuid: string; withoutResponse: boolean }[] = [];
+  readonly writes: { uuid: string; withoutResponse: boolean; bytes: number[] }[] = [];
   private statusListener: ((frame: ProxyStatusFrame) => void) | null = null;
   statusReads = 0;
   queueEnabled = true;
@@ -26,7 +26,7 @@ class FakeBle {
     value: ArrayBuffer,
     withoutResponse = false,
   ): Promise<void> {
-    this.writes.push({ uuid, withoutResponse });
+    this.writes.push({ uuid, withoutResponse, bytes: [...new Uint8Array(value)] });
     const command = new Uint8Array(value)[0];
     if (uuid === GDFU_CHAR_UUIDS.command) {
       const state = command === 2 ? ProxyState.Streaming : ProxyState.Idle;
@@ -370,3 +370,31 @@ test("START rejection code 2 reads as busy target, not profile mismatch", () => 
   assert.match(translate("en-GB", startErrorText(14).key), /busy with previous session/);
   assert.match(translate("en-GB", startErrorText(3).key), /wrong or missing target/);
 });
+
+test("bootloaderKeepsRadioDfu finds the GFSK marker only inside the bootloader", () => {
+  const marker = new TextEncoder().encode("GDFU-RF:b1:p1");
+  const image = new Uint8Array(64);
+  assert.equal(bootloaderKeepsRadioDfu(image, 16, 0), true); // no bootloader in the package
+  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), false); // OTAFIX / stock BLE
+  image.set(marker, 0); // marker in the SoftDevice part does not count
+  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), false);
+  image.set(marker, 40);
+  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), true);
+});
+
+test("errorText covers the incompatible-bootloader NACK", () => {
+  assert.deepEqual(errorText(15), { key: "dfuErr15" });
+  assert.match(translate("en-GB", "dfuErr15"), /GFSK/);
+});
+
+for (const forceBootloader of [false, true]) {
+  test(`FINISH_DFU carries the force flag only when forced (${forceBootloader})`, async () => {
+    const ble = new FakeBle();
+    discoveryAfterSelection(emptyDiscovery)(ble);
+    await new DfuSession(ble as unknown as GdfuBle, {
+      target, initData, appData, forceBootloader, bootVerifyTimeoutMs: 10, onProgress: () => {},
+    }).run();
+    const finish = ble.writes.find((w) => w.uuid === GDFU_CHAR_UUIDS.command && w.bytes[0] === 5);
+    assert.deepEqual(finish?.bytes, forceBootloader ? [5, 1] : [5]);
+  });
+}
