@@ -131,9 +131,9 @@ To test the complete update path, run the application on a BLE-capable device, c
 
 ## Versioning and releases
 
-Versions use CalVer `YYYY.M.N`. `N` is the build number (Android `versionCode`, iOS `CFBundleVersion`), assigned by CI on each merge and always increasing. The repository holds no version. Local builds take it from the nearest build tag, e.g. `2026.11.38-2-g1a2b3c4` two commits after build 38.
+Versions use CalVer `YYYY.M.N`. `N` is the build number (Android `versionCode`, iOS `CFBundleVersion`), assigned by CI on each build and always increasing. The repository holds no version. Local builds take it from the nearest build tag, e.g. `2026.11.38-2-g1a2b3c4` two commits after build 38.
 
-User-facing changes go in the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md). Each merge to `master` is built once and sent to internal and closed testers. Production is a manual promotion of an existing build.
+User-facing changes go in the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md). `master` is built daily at 06:00 UTC or on demand via the Build workflow, and sent to internal and closed testers. Either run is skipped if `master` has not changed since the last build. Production is a manual promotion of an existing build.
 
 ## Licensing
 
