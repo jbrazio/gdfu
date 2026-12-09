@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Firmware library card: GitHub releases (Lusofw + MeshCore repeater, Meshtastic),
+ * Firmware library card: GitHub releases (Lusofw, MeshCore and ZephCore repeaters, Meshtastic),
  * offline saved images (IndexedDB), and local file import — all validated
  * through parseFirmwareZip before selection.
  */
@@ -56,6 +56,7 @@ import { useErrorText, useT, type MessageKey } from "@/lib/i18n";
 const ORIGIN_LABEL: Record<ImageOrigin, MessageKey> = {
   lusofw: "sourceLusofw",
   meshcore: "sourceCommunity",
+  zephcore: "sourceZephcore",
   meshtastic: "sourceMeshtastic",
   import: "originImport",
   proxy: "originProxy",
