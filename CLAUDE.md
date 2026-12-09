@@ -13,5 +13,5 @@ The app must be translated into: English (British), Portuguese (European), Portu
 ## Git
 
 - `master` is the only long-lived branch; there is no `dev`.
-- Changes reach `master` through a PR; every merge builds once and ships to internal/alpha testers.
+- Changes reach `master` through a PR; a daily build (06:00 UTC) or a manual run ships to internal/alpha testers; both skip if `master` has not changed since the last build.
 - Production is a manual promotion of an existing build (no rebuild, no merge to another branch).

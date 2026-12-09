@@ -1,11 +1,13 @@
 name: Build
 
-# Merges to master: build once, ship to testers, publish a GitHub pre-release.
+# Daily (or manual) build of master: ship to testers, publish a GitHub pre-release.
 # Production is a separate manual step (promote.yml) that reuses these exact store builds.
-# Push-only on purpose: every run is a build, so build numbers stay consecutive. PRs use test.yml.
+# Runs skip when master's HEAD already has a build tag (from a scheduled or manual run); skipped runs leave gaps in build numbers.
+# PRs use test.yml.
 on:
-  push:
-    branches: [master]
+  schedule:
+    - cron: "0 6 * * *" # 06:00 UTC
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,9 +23,8 @@ env:
   VERSION_OFFSET: 39
 
 jobs:
-  test:
-    uses: ./.github/workflows/test.yml
-
+  # Leaves `code` empty (skipping every other job) when HEAD already has a build tag.
+  # android/ios skip via `needs: test`.
   version:
     runs-on: ubuntu-latest
     outputs:
@@ -31,10 +32,20 @@ jobs:
       name: ${{ steps.v.outputs.name }}
     steps:
       - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].commit.sha' | grep -qx "$GITHUB_SHA"; then
+            echo "::notice::$GITHUB_SHA already built, skipping"; exit 0
+          fi
           code=$((GITHUB_RUN_NUMBER + VERSION_OFFSET))
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "name=$(date -u +%Y.%-m).$code" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    if: needs.version.outputs.code != ''
+    uses: ./.github/workflows/test.yml
 
   android:
     needs: [test, version]
@@ -146,7 +157,7 @@ jobs:
   # One pre-release (tag + notes, no binaries) per build, even if a store upload failed.
   release:
     needs: [version, android, ios]
-    if: ${{ !cancelled() && needs.version.result == 'success' }}
+    if: ${{ !cancelled() && needs.version.outputs.code != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
