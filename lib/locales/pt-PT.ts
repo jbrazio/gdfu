@@ -37,6 +37,7 @@ export const ptPT: Record<MessageKey, string> = {
   updateHelp: "Envie o firmware para o dispositivo por rádio, sem fios.",
   startUpdate: "Iniciar atualização",
   retryUpdate: "Tentar novamente",
+  flashAnother: "Gravar outro alvo",
   cancelUpdate: "Cancelar atualização",
   targetLabel: "Alvo",
   dfuBytes: "{confirmed} de {total} enviados",

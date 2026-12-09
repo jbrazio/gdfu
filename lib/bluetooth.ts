@@ -266,6 +266,11 @@ export function shouldStopDiscovery(elapsedMs: number): boolean {
   return elapsedMs >= DISCOVERY_DURATION_MS;
 }
 
+/** Android and iOS plugin rejection when the native link is already gone. */
+export function isNativeNotConnected(error: unknown): boolean {
+  return /not connected to device/i.test(error instanceof Error ? error.message : String(error));
+}
+
 export function shouldReportDisconnect(unexpected: boolean): boolean {
   return unexpected;
 }
@@ -441,15 +446,7 @@ export class CapacitorBleTransport implements BleTransport {
     try {
       await this.stopScan();
       this.deviceId = deviceId;
-      await BleClient.connect(this.deviceId, () => {
-        const unexpected = !this.disconnectExpected;
-        this.disconnectExpected = false;
-        this.deviceId = null;
-        this.events.onConnectionChanged("disconnected");
-        if (shouldReportDisconnect(unexpected)) {
-          this.events.onUnexpectedDisconnect();
-        }
-      });
+      await BleClient.connect(this.deviceId, () => this.dropped());
       this.events.onConnectionChanged("connected");
     } catch (error) {
       this.deviceId = null;
@@ -468,30 +465,56 @@ export class CapacitorBleTransport implements BleTransport {
     this.events.onConnectionChanged("disconnected");
   }
 
-  async read(uuid: string): Promise<DataView> {
+  private dropped(): void {
+    if (this.deviceId === null) {
+      return;
+    }
+    const unexpected = !this.disconnectExpected;
+    this.disconnectExpected = false;
+    this.deviceId = null;
+    this.events.onConnectionChanged("disconnected");
+    if (shouldReportDisconnect(unexpected)) {
+      this.events.onUnexpectedDisconnect();
+    }
+  }
+
+  /**
+   * The native link can drop without the "disconnected" event reaching JS
+   * (e.g. while backgrounded). The plugin's own "Not connected" rejection is
+   * authoritative, so treat it as the disconnect.
+   */
+  private async onDevice<T>(op: (deviceId: string) => Promise<T>): Promise<T> {
     if (this.deviceId === null) {
       throw new AppError("errNotConnected");
     }
-    return BleClient.read(this.deviceId, GDFU_SERVICE_UUID, uuid);
+    try {
+      return await op(this.deviceId);
+    } catch (error) {
+      if (isNativeNotConnected(error)) {
+        this.dropped();
+      }
+      throw error;
+    }
+  }
+
+  async read(uuid: string): Promise<DataView> {
+    return this.onDevice((id) => BleClient.read(id, GDFU_SERVICE_UUID, uuid));
   }
 
   async write(uuid: string, value: ArrayBuffer, withoutResponse: boolean): Promise<void> {
-    if (this.deviceId === null) {
-      throw new AppError("errNotConnected");
-    }
     const data = numbersToDataView(Array.from(new Uint8Array(value)));
-    if (withoutResponse) {
-      await BleClient.writeWithoutResponse(this.deviceId, GDFU_SERVICE_UUID, uuid, data);
-    } else {
-      await BleClient.write(this.deviceId, GDFU_SERVICE_UUID, uuid, data);
-    }
+    await this.onDevice((id) =>
+      withoutResponse
+        ? BleClient.writeWithoutResponse(id, GDFU_SERVICE_UUID, uuid, data)
+        : BleClient.write(id, GDFU_SERVICE_UUID, uuid, data),
+    );
   }
 
   async readRssi(): Promise<number | null> {
     if (this.deviceId === null) {
       return null;
     }
-    return normalizeRssi(await BleClient.readRssi(this.deviceId));
+    return normalizeRssi(await this.onDevice((id) => BleClient.readRssi(id)));
   }
 
   async setWriteQueueEnabled(enabled: boolean): Promise<void> {

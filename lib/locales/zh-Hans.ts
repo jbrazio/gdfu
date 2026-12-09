@@ -37,6 +37,7 @@ export const zhHans: Record<MessageKey, string> = {
   updateHelp: "通过无线方式将 firmware 发送至设备。",
   startUpdate: "开始更新",
   retryUpdate: "重试",
+  flashAnother: "刷写另一个目标",
   cancelUpdate: "取消更新",
   targetLabel: "目标",
   dfuBytes: "已发送 {confirmed} / {total}",

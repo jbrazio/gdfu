@@ -130,29 +130,42 @@ export default function Home() {
     }
   }, [nativeBleStatus]);
 
+  // Fresh start for everything below the proxy card (scan/connect clicks).
+  // Targets, firmware and update only; the proxy link and its details stay.
+  const resetTargets = useCallback((): void => {
+    stopDiscovery();
+    sessionRef.current?.cancel();
+    sessionRef.current = null;
+    setTargets([]);
+    setSelectedTarget(null);
+    setImage(null);
+    setProgress(null);
+    setSessionError(null);
+    setResetKey((key) => key + 1); // remounts firmware/DFU cards, dropping their local state
+  }, [stopDiscovery]);
+
+  const resetSession = useCallback((): void => {
+    resetTargets();
+    setRadioConfig(null);
+    setProxyStorage(null);
+    setProxyError(null);
+    setView("main");
+  }, [resetTargets]);
+
   const createBle = useCallback((): GdfuBle => {
     const ble = new GdfuBle({
       onConnectionChanged: setConnection,
       onStatus: (frame) => frame.ackRssi !== null && setAckRssi(frame.ackRssi),
       onUnexpectedDisconnect: () => {
-        stopDiscovery();
-        sessionRef.current?.cancel();
-        sessionRef.current = null;
-        setTargets([]);
-        setSelectedTarget(null);
+        resetSession();
         setProxies([]);
         setScanningProxies(false);
         setProxyError(new AppError("proxyDisconnected"));
-        setProxyStorage(null);
-        setRadioConfig(null);
-        setProgress(null);
-        setSessionError(null);
-        setView("main");
       },
     });
     bleRef.current = ble;
     return ble;
-  }, [stopDiscovery]);
+  }, [resetSession]);
 
   const stopProxyScan = useCallback(async (): Promise<void> => {
     if (proxyScanTimeout.current) {
@@ -162,23 +175,6 @@ export default function Home() {
     setScanningProxies(false);
     await bleRef.current?.stopProxyScan();
   }, []);
-
-  // Fresh start for everything below the proxy card (scan/connect clicks).
-  const resetSession = useCallback((): void => {
-    stopDiscovery();
-    sessionRef.current?.cancel();
-    sessionRef.current = null;
-    setTargets([]);
-    setSelectedTarget(null);
-    setImage(null);
-    setProgress(null);
-    setSessionError(null);
-    setRadioConfig(null);
-    setProxyStorage(null);
-    setProxyError(null);
-    setView("main");
-    setResetKey((key) => key + 1); // remounts firmware/DFU cards, dropping their local state
-  }, [stopDiscovery]);
 
   const handleConnect = useCallback(async () => {
     resetSession();
@@ -217,15 +213,11 @@ export default function Home() {
   useEffect(() => () => void stopProxyScan(), [stopProxyScan]);
 
   const handleDisconnect = useCallback(async () => {
-    setView("main");
-    setProxyStorage(null);
-    stopDiscovery();
+    resetSession();
+    setProxies([]);
     await stopProxyScan();
-    sessionRef.current?.cancel();
-    setTargets([]);
-    setSelectedTarget(null);
     await bleRef.current?.disconnect();
-  }, [stopDiscovery, stopProxyScan]);
+  }, [resetSession, stopProxyScan]);
 
   const startDiscovery = useCallback((): void => {
     const ble = bleRef.current;
@@ -422,6 +414,7 @@ export default function Home() {
           incompatibility={incompatibility}
           onStart={handleStartDfu}
           onCancel={handleCancelDfu}
+          onFlashAnother={resetTargets}
         />
         <Typography component="footer" variant="caption" color="text.secondary" align="center">
           {t("version", { version: process.env.NEXT_PUBLIC_RELEASE_VERSION ?? "unknown" })}
