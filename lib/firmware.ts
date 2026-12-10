@@ -358,12 +358,25 @@ async function fetchGithubReleases(repo: string): Promise<GithubRelease[]> {
   return (await response.json()) as GithubRelease[];
 }
 
+const RELEASE_LIMIT = 5;
+
+function newestFirst(releases: GithubRelease[]): GithubRelease[] {
+  return [...releases].sort((a, b) => b.published_at.localeCompare(a.published_at));
+}
+
+/** The 5 newest releases (input is newest first); the 5th slot goes to the newest stable if none made the cut. */
+export function pickReleases<T extends { prerelease: boolean }>(releases: T[]): T[] {
+  const head = releases.slice(0, RELEASE_LIMIT);
+  const stable = releases.find((release) => !release.prerelease);
+  return !stable || head.includes(stable) ? head : [...head.slice(0, RELEASE_LIMIT - 1), stable];
+}
+
 export async function fetchReleases(
   repo: string,
   assetFilter: (name: string) => boolean,
 ): Promise<RemoteRelease[]> {
-  const releases = await fetchGithubReleases(repo);
-  return releases.map((release) => ({
+  const releases = newestFirst(await fetchGithubReleases(repo));
+  return pickReleases(releases.map((release) => ({
     id: release.id,
     tagName: release.tag_name,
     name: release.name ?? release.tag_name,
@@ -378,7 +391,7 @@ export async function fetchReleases(
         size: asset.size,
         downloadUrl: asset.browser_download_url,
       })),
-  })).filter((release) => release.assets.length > 0);
+  })).filter((release) => release.assets.length > 0));
 }
 
 const MESHTASTIC_FILES = "https://raw.githubusercontent.com/meshtastic/meshtastic.github.io/master";
@@ -397,20 +410,14 @@ export const MESHTASTIC_BOARDS = new Set([
 ]);
 
 /**
- * Newest stable plus the 4 newest prereleases of meshtastic/firmware, newest first. Releases only ship a
- * 60 MB all-board nRF52 bundle, so per-board DFU zips come from Meshtastic's unpacked mirror (CORS-enabled).
+ * meshtastic/firmware releases picked by pickReleases. Releases only ship a 60 MB all-board nRF52
+ * bundle, so per-board DFU zips come from Meshtastic's unpacked mirror (CORS-enabled).
  * ponytail: releases missing from the mirror are skipped; read the bundle instead if the mirror goes away.
  */
 export async function fetchMeshtasticReleases(): Promise<RemoteRelease[]> {
-  const releases = (await fetchGithubReleases("meshtastic/firmware"))
-    .sort((a, b) => b.published_at.localeCompare(a.published_at));
-  const picked: RemoteRelease[] = [];
-  const wanted = { stable: 1, pre: 4 };
+  const releases = newestFirst(await fetchGithubReleases("meshtastic/firmware"));
+  const usable: RemoteRelease[] = [];
   for (const release of releases) {
-    const kind = release.prerelease ? "pre" : "stable";
-    if (wanted[kind] === 0) {
-      continue;
-    }
     const version = release.tag_name.replace(/^v/, "");
     const base = `${MESHTASTIC_FILES}/firmware-${version}`;
     const response = await fetch(`${base}/firmware-${version}.json`);
@@ -428,8 +435,7 @@ export async function fetchMeshtasticReleases(): Promise<RemoteRelease[]> {
     if (assets.length === 0) {
       continue;
     }
-    wanted[kind] -= 1;
-    picked.push({
+    usable.push({
       id: release.id,
       tagName: release.tag_name,
       name: release.name ?? release.tag_name,
@@ -437,11 +443,11 @@ export async function fetchMeshtasticReleases(): Promise<RemoteRelease[]> {
       prerelease: release.prerelease,
       assets,
     });
-    if (wanted.stable + wanted.pre === 0) {
+    if (usable.length >= RELEASE_LIMIT && usable.some((picked) => !picked.prerelease)) {
       break;
     }
   }
-  return picked;
+  return pickReleases(usable);
 }
 
 export function decodeNativeDownload(data: unknown): ArrayBuffer {

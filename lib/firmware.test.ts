@@ -13,6 +13,7 @@ import {
   splitBoardRole,
   fetchReleases,
   fetchMeshtasticReleases,
+  pickReleases,
   getStableRelease,
   isRepeaterAsset,
 } from "./firmware";
@@ -213,17 +214,17 @@ async function runFirmwarePackageTests(): Promise<void> {
     assert.equal(getStableRelease([]), undefined);
 
     globalThis.fetch = async () => new Response(JSON.stringify([
-      { id: 5, tag_name: "room-server-v1.18.0", prerelease: false, assets: [
+      { id: 5, tag_name: "room-server-v1.18.0", published_at: "2026-11-25", prerelease: false, assets: [
         { id: 50, name: "Heltec_t114_room_server-v1.18.0.zip", size: 1, browser_download_url: "https://example.com/room.zip" },
       ] },
-      { id: 4, tag_name: "repeater-v1.19.0-rc2", prerelease: true, assets: [
+      { id: 4, tag_name: "repeater-v1.19.0-rc2", published_at: "2026-11-24", prerelease: true, assets: [
         { id: 40, name: "Heltec_t114_repeater-v1.19.0-rc2.zip", size: 1, browser_download_url: "https://example.com/rc.zip" },
       ] },
-      { id: 3, tag_name: "companion-v1.18.0", prerelease: false, assets: [] },
-      { id: 2, tag_name: "repeater-v1.18.0", prerelease: false, assets: [
+      { id: 3, tag_name: "companion-v1.18.0", published_at: "2026-11-23", prerelease: false, assets: [] },
+      { id: 2, tag_name: "repeater-v1.18.0", published_at: "2026-11-22", prerelease: false, assets: [
         { id: 20, name: "Heltec_t114_repeater-v1.18.0.zip", size: 1, browser_download_url: "https://example.com/stable.zip" },
       ] },
-      { id: 1, tag_name: "repeater-v1.17.0", prerelease: false, assets: [
+      { id: 1, tag_name: "repeater-v1.17.0", published_at: "2026-11-21", prerelease: false, assets: [
         { id: 10, name: "Heltec_t114_repeater-v1.17.0.bin", size: 1, browser_download_url: "https://example.com/old.bin" },
       ] },
     ]));
@@ -231,7 +232,7 @@ async function runFirmwarePackageTests(): Promise<void> {
     assert.deepEqual(repeaterReleases.map((release) => release.tagName), ["repeater-v1.19.0-rc2", "repeater-v1.18.0"]);
     assert.equal(getStableRelease(repeaterReleases)?.tagName, "repeater-v1.18.0");
 
-    // Meshtastic: newest stable + 4 newest prereleases, newest first; GDFU boards only; unmirrored skipped.
+    // Meshtastic: 5 newest with at least one stable, newest first; GDFU boards only; unmirrored skipped.
     const mt = [
       ["v2.8.4.aaa", true, "2026-12-06"], ["v2.8.3.bbb", true, "2026-11-30"], ["v2.8.2.ccc", true, "2026-11-04"],
       ["v2.8.1.ddd", true, "2026-10-01"], ["v2.8.0.eee", true, "2026-09-01"], ["v2.7.26.fff", false, "2026-06-24"],
@@ -243,6 +244,11 @@ async function runFirmwarePackageTests(): Promise<void> {
       if (url.includes("2.8.2.ccc")) return new Response("", { status: 404 });
       return new Response(JSON.stringify({ targets: [{ board: "heltec-mesh-node-t114", platform: "nrf52840" }, { board: "heltec-v3", platform: "esp32s3" }, { board: "t-echo", platform: "nrf52840" }] }));
     };
+    const r = (prerelease: boolean, id: number) => ({ id, prerelease });
+    const ids = (list: { id: number }[]) => list.map((release) => release.id);
+    assert.deepEqual(ids(pickReleases([r(false, 1), r(true, 2), r(true, 3), r(true, 4), r(true, 5), r(true, 6)])), [1, 2, 3, 4, 5], "5 newest when a stable is among them");
+    assert.deepEqual(ids(pickReleases([r(true, 1), r(true, 2), r(true, 3), r(true, 4), r(true, 5), r(true, 6), r(false, 7)])), [1, 2, 3, 4, 7], "last slot goes to the newest stable");
+    assert.deepEqual(ids(pickReleases([r(true, 1), r(true, 2)])), [1, 2], "no stable: just the newest");
     const meshtastic = await fetchMeshtasticReleases();
     assert.deepEqual(meshtastic.map((release) => release.tagName), ["v2.8.4.aaa", "v2.8.3.bbb", "v2.8.1.ddd", "v2.8.0.eee", "v2.7.26.fff"]);
     assert.deepEqual(meshtastic[0].assets.map((asset) => asset.downloadUrl), [
