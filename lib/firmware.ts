@@ -332,10 +332,18 @@ export function isRepeaterAsset(name: string): boolean {
   return /repeater/i.test(name);
 }
 
+/**
+ * GDFU releases up to 2026.12.2-rc1 named repeater builds `<board>_bootloader-*`; later ones use `<board>_repeater-*`.
+ * ponytail: legacy alias; drop the `_bootloader-` match once no listed release uses the old names.
+ */
+export function isGdfuRepeaterAsset(name: string): boolean {
+  return isRepeaterAsset(name) || /_bootloader-/i.test(name);
+}
+
 /** Repositories served by the in-app firmware library: LusoFW first, then A-Z, Meshtastic last. */
 export const FIRMWARE_SOURCES = [
   { id: "lusofw", load: () => fetchReleases("Meshcore-Portugal/lusofw", isRepeaterAsset) },
-  { id: "gdfu", load: () => fetchReleases("jbrazio/gdfu-bootloader", isRepeaterAsset) },
+  { id: "gdfu", load: () => fetchReleases("jbrazio/gdfu-bootloader", isGdfuRepeaterAsset) },
   { id: "meshcore", load: () => fetchReleases("meshcore-dev/MeshCore", isRepeaterAsset) },
   { id: "zephcore", load: () => fetchReleases("liquidraver/ZephCore", isRepeaterAsset) },
   { id: "meshtastic", load: fetchMeshtasticReleases },
