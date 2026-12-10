@@ -8,11 +8,12 @@ All notable changes to this project are documented in this file. Format inspired
 
 - You can now flash a bootloader that is not a GDFU build, such as OTAFIX, over radio after confirming. The target loses radio DFU afterwards. This needs the matching proxy and bootloader updates.
 - ZephCore is a new firmware download source. It lists repeater builds only.
+- GDFU Bootloader is a new firmware download source. It lists repeater builds only.
 
 ### Changed
 
 - After a successful update, the time taken and bytes transferred stay on screen. The button becomes "Flash another target", which clears the target and firmware choices but keeps the proxy connected.
-- The firmware download list now labels the meshcore.io source "MeshCore" instead of "Community".
+- The firmware download list now labels the meshcore.io source "MeshCore" instead of "Community", and the source order has been updated.
 
 ### Fixed
 

@@ -55,6 +55,7 @@ import { useErrorText, useT, type MessageKey } from "@/lib/i18n";
 
 const ORIGIN_LABEL: Record<ImageOrigin, MessageKey> = {
   lusofw: "sourceLusofw",
+  gdfu: "sourceGdfu",
   meshcore: "sourceCommunity",
   zephcore: "sourceZephcore",
   meshtastic: "sourceMeshtastic",

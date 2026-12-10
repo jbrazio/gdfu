@@ -332,9 +332,10 @@ export function isRepeaterAsset(name: string): boolean {
   return /repeater/i.test(name);
 }
 
-/** Repositories served by the in-app firmware library. */
+/** Repositories served by the in-app firmware library: LusoFW first, then A-Z, Meshtastic last. */
 export const FIRMWARE_SOURCES = [
   { id: "lusofw", load: () => fetchReleases("Meshcore-Portugal/lusofw", isRepeaterAsset) },
+  { id: "gdfu", load: () => fetchReleases("jbrazio/gdfu-bootloader", isRepeaterAsset) },
   { id: "meshcore", load: () => fetchReleases("meshcore-dev/MeshCore", isRepeaterAsset) },
   { id: "zephcore", load: () => fetchReleases("liquidraver/ZephCore", isRepeaterAsset) },
   { id: "meshtastic", load: fetchMeshtasticReleases },
@@ -494,7 +495,7 @@ function openLibrary(): Promise<IDBDatabase> {
 }
 
 /** Where a saved file came from: a FIRMWARE_SOURCES id, a local import, or the proxy. */
-export type ImageOrigin = "lusofw" | "meshcore" | "zephcore" | "meshtastic" | "import" | "proxy";
+export type ImageOrigin = "lusofw" | "gdfu" | "meshcore" | "zephcore" | "meshtastic" | "import" | "proxy";
 
 export interface StoredImage {
   name: string;
