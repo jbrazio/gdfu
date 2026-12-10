@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file. Format inspired
 
 - After a successful update, the time taken and bytes transferred stay on screen. The button becomes "Flash another target", which clears the target and firmware choices but keeps the proxy connected.
 - The firmware download list now labels the meshcore.io source "MeshCore" instead of "Community", and the source order has been updated.
+- Each firmware download source now lists its 5 newest releases and always includes at least one stable release.
 
 ### Fixed
 
