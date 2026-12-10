@@ -16,12 +16,17 @@ import {
   pickReleases,
   getStableRelease,
   isRepeaterAsset,
+  isGdfuRepeaterAsset,
 } from "./firmware";
 
 assert.ok(isRepeaterAsset("RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip"));
 for (const name of ["RAK_4631_companion_radio_ble-2026.9.2.zip", "Heltec_t114_room_server-2026.9.2.zip", "Xiao_nrf52_sensor-2026.9.2.zip"]) {
   assert.ok(!isRepeaterAsset(name), name);
 }
+assert.ok(isGdfuRepeaterAsset("heltec_t114_repeater-2026.12.3_433_s140_6.1.1.zip"));
+assert.ok(isGdfuRepeaterAsset("heltec_t114_bootloader-2026.12.1_433_s140_6.1.1.zip"), "legacy GDFU name");
+assert.ok(!isGdfuRepeaterAsset("proxy-heltec_t114-2026.12.2_s140_6.1.1.zip"));
+assert.ok(!isGdfuRepeaterAsset("heltec_t114_companion-2026.12.3_s140_6.1.1.zip"));
 
 assert.deepEqual(splitFirmwareName("RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip"), { board: "RAK 4631 repeater", version: "2026.9.2" });
 assert.deepEqual(splitFirmwareName("Heltec_t114_repeater_v1.12.0-abc.zip"), { board: "Heltec t114 repeater", version: "1.12.0" });
