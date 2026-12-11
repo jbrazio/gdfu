@@ -297,20 +297,38 @@ export function endEllipsis(value: string, maxLength: number): string {
   return `${value.slice(0, Math.max(1, maxLength - suffix.length))}${suffix}`;
 }
 
-/**
- * "RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip" → { board: "RAK 4631 repeater", version: "2026.9.2" }.
- * ponytail: relies on release asset naming ("<board>-<x.y.z>…"); other names show in full with no version.
- */
-export function splitFirmwareName(name: string): { board: string; version: string | null } {
-  const base = name.replace(/\.zip$/i, "").replace(/^firmware-/, "");
-  const match = /^(.+?)[-_]v?(\d+\.\d+\.\d+(?:-rc\d+)?)/.exec(base);
-  return match ? { board: match[1].replaceAll("_", " "), version: match[2] } : { board: base.replaceAll("_", " "), version: null };
+const ACRONYMS: Record<string, string> = { rs232: "RS232", tcxo: "TCXO", ble: "BLE", diy: "DIY", rak: "RAK", usb: "USB", gps: "GPS", nrf52: "nRF52", nrf52840: "nRF52840" };
+
+/** "heltec t114 tcxo" → "Heltec T114 TCXO": capitalise each word, known acronyms in their usual case. */
+export function titleCase(text: string): string {
+  return text.replace(/[a-z0-9]+/gi, (word) => ACRONYMS[word.toLowerCase()] ?? word[0].toUpperCase() + word.slice(1));
 }
 
-/** "Heltec t114 repeater bridge rs232" → { device: "Heltec t114", role: "bridge" }; the full file name keeps the details. */
+/**
+ * "RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip" → { board: "RAK 4631 Repeater", version: "2026.9.2", band: null };
+ * "heltec_t114_bootloader-2026.12.1_433_s140_6.1.1.zip" → { board: "Heltec T114 Bootloader", version: "2026.12.1", band: "433" }.
+ * ponytail: relies on release asset naming ("<board>-<x.y.z>[_<band>]…"); other names show in full with no version.
+ */
+export function splitFirmwareName(name: string): { board: string; version: string | null; band: string | null } {
+  const base = name.replace(/\.zip$/i, "").replace(/^firmware-/, "");
+  const match = /^(.+?)[-_]v?(\d+\.\d+\.\d+(?:-rc\d+)?)/.exec(base);
+  if (!match) {
+    return { board: titleCase(base.replaceAll("_", " ")), version: null, band: null };
+  }
+  const band = /^[-_](433|868|915)(?![0-9])/.exec(base.slice(match[0].length))?.[1] ?? null;
+  return { board: titleCase(match[1].replaceAll("_", " ")), version: match[2], band };
+}
+
+/** Board name with the radio band when the file has one: "Heltec T114 Bootloader (433)". */
+export function boardLabel(name: string): string {
+  const { board, band } = splitFirmwareName(name);
+  return band ? `${board} (${band})` : board;
+}
+
+/** "Heltec T114 Repeater Bridge RS232" → { device: "Heltec T114", role: "Bridge" }; the full file name keeps the details. */
 export function splitBoardRole(board: string): { device: string; role: string | null } {
   const match = /^(.+?) (repeater(?: (bridge)\b.*)?|(companion)\b.*|room server|sensor)$/i.exec(board);
-  return match ? { device: match[1], role: (match[3] ?? match[4] ?? match[2]).toLowerCase() } : { device: board, role: null };
+  return match ? { device: match[1], role: titleCase(match[3] ?? match[4] ?? match[2]) } : { device: board, role: null };
 }
 
 export function resetFirmwareSourceState(): {
@@ -543,7 +561,7 @@ export async function listOfflineImages(): Promise<StoredImage[]> {
     request.onerror = () => reject(request.error ?? new AppError("errDbRead"));
   });
   db.close();
-  return images.sort((a, b) => b.savedAt - a.savedAt);
+  return images.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function deleteOfflineImage(name: string): Promise<void> {

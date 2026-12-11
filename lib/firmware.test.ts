@@ -11,6 +11,8 @@ import {
   selectFirmwareDownloadTransport,
   splitFirmwareName,
   splitBoardRole,
+  boardLabel,
+  titleCase,
   fetchReleases,
   fetchMeshtasticReleases,
   pickReleases,
@@ -28,19 +30,23 @@ assert.ok(isGdfuRepeaterAsset("heltec_t114_bootloader-2026.12.1_433_s140_6.1.1.z
 assert.ok(!isGdfuRepeaterAsset("proxy-heltec_t114-2026.12.2_s140_6.1.1.zip"));
 assert.ok(!isGdfuRepeaterAsset("heltec_t114_companion-2026.12.3_s140_6.1.1.zip"));
 
-assert.deepEqual(splitFirmwareName("RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip"), { board: "RAK 4631 repeater", version: "2026.9.2" });
-assert.deepEqual(splitFirmwareName("Heltec_t114_repeater_v1.12.0-abc.zip"), { board: "Heltec t114 repeater", version: "1.12.0" });
-assert.deepEqual(splitFirmwareName("custom_build.zip"), { board: "custom build", version: null });
-assert.deepEqual(splitBoardRole("Heltec t114 without display repeater bridge rs232"), { device: "Heltec t114 without display", role: "bridge" });
-assert.deepEqual(splitBoardRole("RAK 4631 repeater"), { device: "RAK 4631", role: "repeater" });
-assert.deepEqual(splitBoardRole("Heltec t114 companion radio ble"), { device: "Heltec t114", role: "companion" });
-assert.deepEqual(splitBoardRole("Heltec t114 room server"), { device: "Heltec t114", role: "room server" });
-assert.deepEqual(splitBoardRole("custom build"), { device: "custom build", role: null });
+assert.deepEqual(splitFirmwareName("RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip"), { board: "RAK 4631 Repeater", version: "2026.9.2", band: null });
+assert.deepEqual(splitFirmwareName("Heltec_t114_repeater_v1.12.0-abc.zip"), { board: "Heltec T114 Repeater", version: "1.12.0", band: null });
+assert.deepEqual(splitFirmwareName("custom_build.zip"), { board: "Custom Build", version: null, band: null });
+assert.deepEqual(splitFirmwareName("heltec_t114_bootloader-2026.12.1_433_s140_6.1.1.zip"), { board: "Heltec T114 Bootloader", version: "2026.12.1", band: "433" });
+assert.equal(boardLabel("heltec_t114_repeater-2026.12.3_868_s140_6.1.1.zip"), "Heltec T114 Repeater (868)");
+assert.equal(boardLabel("RAK_4631_repeater-2026.9.2.zip"), "RAK 4631 Repeater");
+assert.equal(titleCase("promicro diy tcxo repeater bridge rs232"), "Promicro DIY TCXO Repeater Bridge RS232");
+assert.deepEqual(splitBoardRole("Heltec T114 Without Display Repeater Bridge RS232"), { device: "Heltec T114 Without Display", role: "Bridge" });
+assert.deepEqual(splitBoardRole("RAK 4631 Repeater"), { device: "RAK 4631", role: "Repeater" });
+assert.deepEqual(splitBoardRole("Heltec T114 Companion Radio BLE"), { device: "Heltec T114", role: "Companion" });
+assert.deepEqual(splitBoardRole("Heltec T114 Room Server"), { device: "Heltec T114", role: "Room Server" });
+assert.deepEqual(splitBoardRole("Custom Build"), { device: "Custom Build", role: null });
 for (const name of [
   "RAK_4631_repeater-2026.9.2-rc2-lusofw-6ad664c.zip",
   "RAK_4631_repeater-2026.9.2-rc2.zip",
 ]) {
-  assert.deepEqual(splitFirmwareName(name), { board: "RAK 4631 repeater", version: "2026.9.2-rc2" });
+  assert.deepEqual(splitFirmwareName(name), { board: "RAK 4631 Repeater", version: "2026.9.2-rc2", band: null });
 }
 
 /** Minimal stored/deflate ZIP builder mirroring the adafruit-nrfutil layout. */
@@ -259,7 +265,7 @@ async function runFirmwarePackageTests(): Promise<void> {
     assert.deepEqual(meshtastic[0].assets.map((asset) => asset.downloadUrl), [
       "https://raw.githubusercontent.com/meshtastic/meshtastic.github.io/master/firmware-2.8.4.aaa/firmware-heltec-mesh-node-t114-2.8.4.aaa-ota.zip",
     ]);
-    assert.deepEqual(splitFirmwareName(meshtastic[0].assets[0].name), { board: "heltec-mesh-node-t114", version: "2.8.4" });
+    assert.deepEqual(splitFirmwareName(meshtastic[0].assets[0].name), { board: "Heltec-Mesh-Node-T114", version: "2.8.4", band: null });
   } finally {
     globalThis.fetch = originalFetch;
   }
