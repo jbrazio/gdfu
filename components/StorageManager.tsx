@@ -26,6 +26,7 @@ import { CardTitle } from "@/components/CardTitle";
 import type { GdfuBle } from "@/lib/bluetooth";
 import {
   listOfflineImages,
+  boardLabel,
   parseFirmwareZip,
   saveImageOffline,
   splitFirmwareName,
@@ -235,14 +236,14 @@ export function StorageManager({
           <List disablePadding sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1 }}>
             {locations.map((location) => {
               const shownName = location.conflict ? (location.offlineName ?? location.name) : location.name;
-              const { board, version } = splitFirmwareName(shownName);
+              const { version } = splitFirmwareName(shownName);
               return (
                 <ListItem
                   key={`${location.name}|${location.offlineName ?? ""}`}
                   sx={{ border: 1, borderColor: "divider", borderRadius: 1, py: 1, pl: 1.5, pr: 0.5, gap: 1 }}
                 >
                   <ListItemText
-                    primary={board}
+                    primary={boardLabel(shownName)}
                     secondary={
                       <>
                         {location.conflict

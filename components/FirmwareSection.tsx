@@ -43,6 +43,7 @@ import {
   parseFirmwareZip,
   resetFirmwareSourceState,
   saveImageOffline,
+  boardLabel,
   splitBoardRole,
   splitFirmwareName,
   type FirmwareImage,
@@ -64,8 +65,8 @@ const ORIGIN_LABEL: Record<ImageOrigin, MessageKey> = {
 };
 
 const label = (name: string): string => {
-  const { board, version } = splitFirmwareName(name);
-  return version ? `${board} ${version}` : board;
+  const { version } = splitFirmwareName(name);
+  return version ? `${boardLabel(name)} ${version}` : boardLabel(name);
 };
 
 export function FirmwareSection({
@@ -261,7 +262,7 @@ export function FirmwareSection({
               {rows.map((row) => {
                 const selected = image?.name === row.name;
                 const stored = offline.find((entry) => entry.name === row.name);
-                const { board, version } = splitFirmwareName(row.name);
+                const { board, version, band } = splitFirmwareName(row.name);
                 const { device, role } = splitBoardRole(board);
                 return (
                   <ListItem
@@ -301,10 +302,11 @@ export function FirmwareSection({
                       <ListItemText
                         primary={
                           <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
-                            <Typography noWrap title={device} sx={{ fontWeight: 600, flex: 1, minWidth: 0, textTransform: row.origin === "import" ? "capitalize" : "none" }}>
+                            <Typography noWrap title={device} sx={{ fontWeight: 600, flex: 1, minWidth: 0 }}>
                               {device}
                             </Typography>
                             {role && <Chip size="small" variant="outlined" color="primary" label={role} sx={{ flexShrink: 0, height: 20, fontSize: 11 }} />}
+                            {band && <Chip size="small" variant="outlined" label={band} sx={{ flexShrink: 0, height: 20, fontSize: 11 }} />}
                           </Stack>
                         }
                         secondary={
@@ -405,11 +407,11 @@ export function FirmwareSection({
                   value={asset?.name ?? ""}
                   onChange={(event) => setSelectedAsset(event.target.value)}
                   disabled={disabled}
-                  renderValue={(name) => splitFirmwareName(name).board}
+                  renderValue={(name) => boardLabel(name)}
                 >
                   {(release?.assets ?? []).map((entry) => (
                     <MenuItem key={entry.id} value={entry.name}>
-                      <ListItemText primary={splitFirmwareName(entry.name).board} secondary={entry.size ? formatSize(entry.size) : undefined} />
+                      <ListItemText primary={boardLabel(entry.name)} secondary={entry.size ? formatSize(entry.size) : undefined} />
                     </MenuItem>
                   ))}
                 </Select>
