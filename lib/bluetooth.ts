@@ -148,6 +148,21 @@ export function isTargetProfileCompatible(target: DiscoveredTarget, radio: Radio
   return target.profile === radio.profile;
 }
 
+/**
+ * Stable radio ID of a Companion Bootloader, read from its "GDFU 0x<MAC>" advert name. iOS hides
+ * the MAC behind a per-phone UUID, so the device ID can't be used. Returns null for ESP32 proxies,
+ * which keep their own profile in NVS.
+ */
+export function companionRadioId(name: string | null | undefined): string | null {
+  return /^GDFU 0x([0-9A-F]{12})$/i.exec(name ?? "")?.[1].toUpperCase() ?? null;
+}
+
+/** The Companion Bootloader always boots on 433 MHz. Pick the last profile used, else 868 MHz. */
+export function companionStartupProfile(saved: string | null, supported: (profile: number) => boolean): number {
+  const profile = Number(saved);
+  return [1, 2, 3].includes(profile) && supported(profile) ? profile : 2;
+}
+
 export function parseRadioConfig(raw: DataView): RadioConfig | null {
   if (raw.byteLength < 18) {
     return null;
@@ -194,6 +209,8 @@ export interface BleTransport {
   read(uuid: string): Promise<DataView>;
   write(uuid: string, value: ArrayBuffer, withoutResponse: boolean): Promise<void>;
   readRssi(): Promise<number | null>;
+  /** Advertised name of the connected proxy, if known. */
+  readonly name: string | null;
   /** Start STATUS notifications; returns an unsubscribe function. */
   subscribeStatus(onFrame: (frame: ProxyStatusFrame) => void): Promise<() => Promise<void>>;
 }
@@ -300,6 +317,10 @@ export class WebBluetoothTransport implements BleTransport {
 
   constructor(private readonly events: GdfuBleEvents) {}
 
+  get name(): string | null {
+    return this.server?.device.name ?? null;
+  }
+
   get isConnected(): boolean {
     return this.server?.connected ?? false;
   }
@@ -405,6 +426,10 @@ export class CapacitorBleTransport implements BleTransport {
   private scanning = false;
 
   constructor(private readonly events: GdfuBleEvents) {}
+
+  get name(): string | null {
+    return this.deviceId === null ? null : (this.scanResults.get(this.deviceId)?.name ?? null);
+  }
 
   get isConnected(): boolean {
     return this.deviceId !== null;
@@ -576,6 +601,10 @@ export class GdfuBle {
 
   get isConnected(): boolean {
     return this.transport.isConnected;
+  }
+
+  get proxyName(): string | null {
+    return this.transport.name;
   }
 
   async requestAndConnect(): Promise<void> {

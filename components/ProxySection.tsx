@@ -29,6 +29,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { RefObject } from "react";
 import {
   GDFU_CHAR_UUIDS,
+  companionRadioId,
+  companionStartupProfile,
   isNativeBleRuntime,
   parseRadioConfig,
   parseVersionCaps,
@@ -48,6 +50,7 @@ const PROFILE_LABEL: Record<number, string> = {
   3: "915 MHz",
 };
 
+const PROFILE_KEY = "gdfu.companionProfile.";
 const TX_POWER_MIN = 10;
 const TX_POWER_MAX = 22;
 
@@ -114,7 +117,24 @@ export function ProxySection({
     ]);
     onStorage(supportedStorage);
     const parsedCaps = parseVersionCaps(capsRaw);
-    const parsedConfig = parseRadioConfig(configRaw);
+    let parsedConfig = parseRadioConfig(configRaw);
+    // The ESP32 proxy reports the profile it keeps in NVS. The Companion Bootloader always boots on
+    // 433 MHz, so restore the last profile used with this radio, or 868 MHz the first time.
+    const radioId = companionRadioId(client.proxyName);
+    if (radioId && parsedConfig) {
+      const profile = companionStartupProfile(
+        localStorage.getItem(PROFILE_KEY + radioId),
+        (p) => !parsedCaps || (parsedCaps.profilesMask & (1 << (p - 1))) !== 0,
+      );
+      if (profile !== parsedConfig.profile) {
+        try {
+          await client.writeCharacteristic(GDFU_CHAR_UUIDS.radioConfig, encodeRadioConfig({ ...parsedConfig, profile }));
+          parsedConfig = parseRadioConfig(await client.readCharacteristic(GDFU_CHAR_UUIDS.radioConfig));
+        } catch (error) {
+          setConfigError(error); // keep the profile the proxy reported
+        }
+      }
+    }
     setCaps(parsedCaps);
     setRelease(releaseRaw ? new TextDecoder().decode(releaseRaw) : null);
     setConfig(parsedConfig);
@@ -198,6 +218,10 @@ export function ProxySection({
         );
         const raw = await client.readCharacteristic(GDFU_CHAR_UUIDS.radioConfig);
         const updated = parseRadioConfig(raw);
+        const radioId = companionRadioId(client.proxyName);
+        if (radioId && updated) {
+          localStorage.setItem(PROFILE_KEY + radioId, String(updated.profile));
+        }
         setConfig(updated);
         onRadioConfig(updated);
       } catch (error) {
