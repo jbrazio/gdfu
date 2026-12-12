@@ -353,11 +353,10 @@ export function isRepeaterAsset(name: string): boolean {
 
 /**
  * GDFU releases up to 2026.12.2-rc1 named repeater builds `<board>_bootloader-*`; later ones use `<board>_repeater-*`.
- * Only `_nosd` packages are listed: they update the bootloader alone and keep the target's SoftDevice.
  * ponytail: legacy alias; drop the `_bootloader-` match once no listed release uses the old names.
  */
 export function isGdfuRepeaterAsset(name: string): boolean {
-  return (isRepeaterAsset(name) || /_bootloader-/i.test(name)) && /_nosd\.zip$/i.test(name);
+  return isRepeaterAsset(name) || /_bootloader-/i.test(name);
 }
 
 /** Repositories served by the in-app firmware library: LusoFW first, then A-Z, Meshtastic last. */

@@ -8,14 +8,14 @@ All notable changes to this project are documented in this file. Format inspired
 
 - You can now flash a bootloader that is not a GDFU build, such as OTAFIX, over radio after confirming. The target loses radio DFU afterwards. This needs the matching proxy and bootloader updates.
 - ZephCore is a new firmware download source. It lists repeater builds only.
-- GDFU Bootloader is a new firmware download source. It lists only repeater builds that update the bootloader and keep the SoftDevice already on the target.
+- GDFU Bootloader is a new firmware download source. It lists repeater builds only.
 
 ### Changed
 
 - After a successful update, the time taken and bytes transferred stay on screen. The button becomes "Flash another target", which clears the target and firmware choices but keeps the proxy connected.
 - The firmware download list now labels the meshcore.io source "MeshCore" instead of "Community", and the source order has been updated.
 - Each firmware download source now lists its 5 newest releases and always includes at least one stable release.
-- Firmware names now show the radio band when the file has one, for example "Heltec T114 Bootloader (433)". The offline library shows the band as a chip.
+- Firmware names now show the radio band, on both stable releases and pre-releases, when the file has one, for example "Heltec T114 Bootloader (433)". The offline library shows the band as a chip.
 - Firmware names now capitalise each word and spell acronyms such as RS232, TCXO and BLE in capitals.
 - The offline library is now sorted by file name.
 - On connect, the app now switches a Companion Bootloader to the last radio profile used with that board, or to 868 MHz the first time. ESP32 proxies keep their saved profile.
