@@ -359,10 +359,16 @@ export function isGdfuRepeaterAsset(name: string): boolean {
   return isRepeaterAsset(name) || /_bootloader-/i.test(name);
 }
 
+/** Bootloader-only `_nosd` packages keep the target's SoftDevice; releases before 2026.12.2-rc3 have none, so they fall back to every package. */
+export function preferNosd<T extends { name: string }>(assets: T[]): T[] {
+  const nosd = assets.filter((asset) => /_nosd\.zip$/i.test(asset.name));
+  return nosd.length > 0 ? nosd : assets;
+}
+
 /** Repositories served by the in-app firmware library: LusoFW first, then A-Z, Meshtastic last. */
 export const FIRMWARE_SOURCES = [
   { id: "lusofw", load: () => fetchReleases("Meshcore-Portugal/lusofw", isRepeaterAsset) },
-  { id: "gdfu", load: () => fetchReleases("jbrazio/gdfu-bootloader", isGdfuRepeaterAsset) },
+  { id: "gdfu", load: () => fetchReleases("jbrazio/gdfu-bootloader", isGdfuRepeaterAsset, preferNosd) },
   { id: "meshcore", load: () => fetchReleases("meshcore-dev/MeshCore", isRepeaterAsset) },
   { id: "zephcore", load: () => fetchReleases("liquidraver/ZephCore", isRepeaterAsset) },
   { id: "meshtastic", load: fetchMeshtasticReleases },
@@ -401,6 +407,7 @@ export function pickReleases<T extends { prerelease: boolean }>(releases: T[]): 
 export async function fetchReleases(
   repo: string,
   assetFilter: (name: string) => boolean,
+  pickAssets: <T extends { name: string }>(assets: T[]) => T[] = (assets) => assets,
 ): Promise<RemoteRelease[]> {
   const releases = newestFirst(await fetchGithubReleases(repo));
   return pickReleases(releases.map((release) => ({
@@ -409,9 +416,9 @@ export async function fetchReleases(
     name: release.name ?? release.tag_name,
     publishedAt: release.published_at,
     prerelease: release.prerelease,
-    assets: release.assets
+    assets: pickAssets(release.assets
       .filter((asset) => asset.name.endsWith(".zip"))
-      .filter((asset) => assetFilter(asset.name))
+      .filter((asset) => assetFilter(asset.name)))
       .map((asset) => ({
         id: asset.id,
         name: asset.name,

@@ -19,6 +19,7 @@ import {
   getStableRelease,
   isRepeaterAsset,
   isGdfuRepeaterAsset,
+  preferNosd,
 } from "./firmware";
 
 assert.ok(isRepeaterAsset("RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip"));
@@ -28,6 +29,12 @@ for (const name of ["RAK_4631_companion_radio_ble-2026.9.2.zip", "Heltec_t114_ro
 assert.ok(isGdfuRepeaterAsset("heltec_t114_repeater-2026.12.2-rc3-5a8c979b_433_nosd.zip"));
 assert.ok(isGdfuRepeaterAsset("heltec_t114_bootloader-2026.12.1_433_nosd.zip"), "legacy GDFU name");
 assert.ok(isGdfuRepeaterAsset("heltec_t114_repeater-2026.12.3_433_s140_6.1.1.zip"));
+{
+  const nosd = { name: "heltec_t114_repeater-2026.12.3_433_nosd.zip" };
+  const s140 = { name: "heltec_t114_repeater-2026.12.3_433_s140_6.1.1.zip" };
+  assert.deepEqual(preferNosd([nosd, s140]), [nosd]);
+  assert.deepEqual(preferNosd([s140]), [s140], "no _nosd: keep everything");
+}
 assert.ok(!isGdfuRepeaterAsset("proxy-heltec_t114-2026.12.2_nosd.zip"));
 assert.ok(!isGdfuRepeaterAsset("heltec_t114_companion-2026.12.3_nosd.zip"));
 
