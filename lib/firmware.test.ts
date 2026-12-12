@@ -25,16 +25,21 @@ assert.ok(isRepeaterAsset("RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip"));
 for (const name of ["RAK_4631_companion_radio_ble-2026.9.2.zip", "Heltec_t114_room_server-2026.9.2.zip", "Xiao_nrf52_sensor-2026.9.2.zip"]) {
   assert.ok(!isRepeaterAsset(name), name);
 }
-assert.ok(isGdfuRepeaterAsset("heltec_t114_repeater-2026.12.3_433_s140_6.1.1.zip"));
-assert.ok(isGdfuRepeaterAsset("heltec_t114_bootloader-2026.12.1_433_s140_6.1.1.zip"), "legacy GDFU name");
-assert.ok(!isGdfuRepeaterAsset("proxy-heltec_t114-2026.12.2_s140_6.1.1.zip"));
-assert.ok(!isGdfuRepeaterAsset("heltec_t114_companion-2026.12.3_s140_6.1.1.zip"));
+assert.ok(isGdfuRepeaterAsset("heltec_t114_repeater-2026.12.2-rc3-5a8c979b_433_nosd.zip"));
+assert.ok(isGdfuRepeaterAsset("heltec_t114_bootloader-2026.12.1_433_nosd.zip"), "legacy GDFU name");
+assert.ok(!isGdfuRepeaterAsset("heltec_t114_repeater-2026.12.3_433_s140_6.1.1.zip"), "SoftDevice bundle");
+assert.ok(!isGdfuRepeaterAsset("update-heltec_t114_repeater-2026.12.3_433_nosd.uf2"));
+assert.ok(!isGdfuRepeaterAsset("proxy-heltec_t114-2026.12.2_nosd.zip"));
+assert.ok(!isGdfuRepeaterAsset("heltec_t114_companion-2026.12.3_nosd.zip"));
 
 assert.deepEqual(splitFirmwareName("RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip"), { board: "RAK 4631 Repeater", version: "2026.9.2", band: null });
 assert.deepEqual(splitFirmwareName("Heltec_t114_repeater_v1.12.0-abc.zip"), { board: "Heltec T114 Repeater", version: "1.12.0", band: null });
 assert.deepEqual(splitFirmwareName("custom_build.zip"), { board: "Custom Build", version: null, band: null });
 assert.deepEqual(splitFirmwareName("heltec_t114_bootloader-2026.12.1_433_s140_6.1.1.zip"), { board: "Heltec T114 Bootloader", version: "2026.12.1", band: "433" });
 assert.equal(boardLabel("heltec_t114_repeater-2026.12.3_868_s140_6.1.1.zip"), "Heltec T114 Repeater (868)");
+assert.equal(boardLabel("heltec_t114_repeater-2026.12.2-rc3-5a8c979b_915_nosd.zip"), "Heltec T114 Repeater (915)");
+assert.equal(boardLabel("heltec_t114_bootloader-2026.12.2-rc1_433_nosd.zip"), "Heltec T114 Bootloader (433)");
+assert.equal(splitFirmwareName("heltec_t114_repeater-2026.12.2-rc3-5a8c979b_433_nosd.zip").version, "2026.12.2-rc3");
 assert.equal(boardLabel("RAK_4631_repeater-2026.9.2.zip"), "RAK 4631 Repeater");
 assert.equal(titleCase("promicro diy tcxo repeater bridge rs232"), "Promicro DIY TCXO Repeater Bridge RS232");
 assert.deepEqual(splitBoardRole("Heltec T114 Without Display Repeater Bridge RS232"), { device: "Heltec T114 Without Display", role: "Bridge" });

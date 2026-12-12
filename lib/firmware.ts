@@ -315,7 +315,8 @@ export function splitFirmwareName(name: string): { board: string; version: strin
   if (!match) {
     return { board: titleCase(base.replaceAll("_", " ")), version: null, band: null };
   }
-  const band = /^[-_](433|868|915)(?![0-9])/.exec(base.slice(match[0].length))?.[1] ?? null;
+  // Pre-releases put a commit hash between version and band: "-2026.12.2-rc3-5a8c979b_433_nosd".
+  const band = /_(433|868|915)(?=_|$)/.exec(base.slice(match[0].length))?.[1] ?? null;
   return { board: titleCase(match[1].replaceAll("_", " ")), version: match[2], band };
 }
 
@@ -352,10 +353,11 @@ export function isRepeaterAsset(name: string): boolean {
 
 /**
  * GDFU releases up to 2026.12.2-rc1 named repeater builds `<board>_bootloader-*`; later ones use `<board>_repeater-*`.
+ * Only `_nosd` packages are listed: they update the bootloader alone and keep the target's SoftDevice.
  * ponytail: legacy alias; drop the `_bootloader-` match once no listed release uses the old names.
  */
 export function isGdfuRepeaterAsset(name: string): boolean {
-  return isRepeaterAsset(name) || /_bootloader-/i.test(name);
+  return (isRepeaterAsset(name) || /_bootloader-/i.test(name)) && /_nosd\.zip$/i.test(name);
 }
 
 /** Repositories served by the in-app firmware library: LusoFW first, then A-Z, Meshtastic last. */
