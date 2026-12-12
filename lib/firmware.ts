@@ -315,7 +315,8 @@ export function splitFirmwareName(name: string): { board: string; version: strin
   if (!match) {
     return { board: titleCase(base.replaceAll("_", " ")), version: null, band: null };
   }
-  const band = /^[-_](433|868|915)(?![0-9])/.exec(base.slice(match[0].length))?.[1] ?? null;
+  // Pre-releases put a commit hash between version and band: "-2026.12.2-rc3-5a8c979b_433_nosd".
+  const band = /_(433|868|915)(?=_|$)/.exec(base.slice(match[0].length))?.[1] ?? null;
   return { board: titleCase(match[1].replaceAll("_", " ")), version: match[2], band };
 }
 
