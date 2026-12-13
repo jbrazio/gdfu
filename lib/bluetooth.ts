@@ -149,12 +149,17 @@ export function isTargetProfileCompatible(target: DiscoveredTarget, radio: Radio
 }
 
 /**
- * Stable radio ID of a Companion Bootloader, read from its "GDFU 0x<MAC>" advert name. iOS hides
- * the MAC behind a per-phone UUID, so the device ID can't be used. Returns null for ESP32 proxies,
- * which keep their own profile in NVS.
+ * Stable radio ID of a Companion Bootloader, read from its "GDFU 0x<tag>" advert name. The tag is 7
+ * hex digits of the SHA-256 of its BLE address; early builds used the 12-digit address itself. iOS
+ * hides the address behind a per-phone UUID, so the device ID can't be used. ESP32 proxies use the
+ * same name format but keep their own profile in NVS. Only they have file storage, so
+ * `hasFileStorage` makes this return null.
  */
-export function companionRadioId(name: string | null | undefined): string | null {
-  return /^GDFU 0x([0-9A-F]{12})$/i.exec(name ?? "")?.[1].toUpperCase() ?? null;
+export function companionRadioId(name: string | null | undefined, hasFileStorage: boolean): string | null {
+  if (hasFileStorage) {
+    return null;
+  }
+  return /^GDFU 0x([0-9A-F]{7}|[0-9A-F]{12})$/i.exec(name ?? "")?.[1].toUpperCase() ?? null;
 }
 
 /** The Companion Bootloader always boots on 433 MHz. Pick the last profile used, else 868 MHz. */

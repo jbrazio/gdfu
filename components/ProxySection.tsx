@@ -25,7 +25,7 @@ import { CardTitle } from "@/components/CardTitle";
 import { useSetProxyStatus } from "@/components/ProxyStatus";
 import { SignalStrength } from "@/components/SignalStrength";
 import { formatSize } from "@/components/StorageManager";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import {
   GDFU_CHAR_UUIDS,
@@ -97,6 +97,8 @@ export function ProxySection({
   const [configError, setConfigError] = useState<unknown>(null);
   const [bleUnsupported, setBleUnsupported] = useState(false);
   const [rssi, setRssi] = useState<number | null>(null);
+  // Set on connect; null for ESP32 proxies.
+  const companionId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isNativeBleRuntime() && typeof navigator !== "undefined" && !("bluetooth" in navigator)) {
@@ -120,7 +122,8 @@ export function ProxySection({
     let parsedConfig = parseRadioConfig(configRaw);
     // The ESP32 proxy reports the profile it keeps in NVS. The Companion Bootloader always boots on
     // 433 MHz, so restore the last profile used with this radio, or 868 MHz the first time.
-    const radioId = companionRadioId(client.proxyName);
+    const radioId = companionRadioId(client.proxyName, supportedStorage !== null);
+    companionId.current = radioId;
     if (radioId && parsedConfig) {
       const profile = companionStartupProfile(
         localStorage.getItem(PROFILE_KEY + radioId),
@@ -149,6 +152,7 @@ export function ProxySection({
       setRelease(null);
       setConfig(null);
       setRssi(null);
+      companionId.current = null;
       onStorage(null);
       onRadioConfig(null);
     }
@@ -218,7 +222,7 @@ export function ProxySection({
         );
         const raw = await client.readCharacteristic(GDFU_CHAR_UUIDS.radioConfig);
         const updated = parseRadioConfig(raw);
-        const radioId = companionRadioId(client.proxyName);
+        const radioId = companionId.current;
         if (radioId && updated) {
           localStorage.setItem(PROFILE_KEY + radioId, String(updated.profile));
         }

@@ -116,9 +116,12 @@ assert.ok(isNativeNotConnected(new Error("Not connected to device.")), "plugin r
 assert.ok(!isNativeNotConnected(new Error("Read timeout.")), "other GATT errors keep the link");
 
 // Companion Bootloader radio ID comes from the advert name, not the (iOS-randomised) device ID.
-assert.equal(companionRadioId("GDFU 0xc0ffee123456"), "C0FFEE123456");
-assert.equal(companionRadioId("GFSK DFU PROXY"), null);
-assert.equal(companionRadioId(null), null);
+assert.equal(companionRadioId("GDFU 0x6f90eba", false), "6F90EBA");
+assert.equal(companionRadioId("GDFU 0xc0ffee123456", false), "C0FFEE123456", "early Companion Bootloader builds");
+assert.equal(companionRadioId("GDFU 0x6f90eba", true), null, "ESP32 proxies have file storage");
+assert.equal(companionRadioId("GDFU 0x6f90eb", false), null);
+assert.equal(companionRadioId("GFSK DFU PROXY", false), null);
+assert.equal(companionRadioId(null, false), null);
 const all = () => true;
 assert.equal(companionStartupProfile("3", all), 3);
 assert.equal(companionStartupProfile(null, all), 2);
