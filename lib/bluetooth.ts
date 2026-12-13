@@ -149,9 +149,10 @@ export function isTargetProfileCompatible(target: DiscoveredTarget, radio: Radio
 }
 
 /**
- * Stable radio ID of a Companion Bootloader, read from its "GDFU 0x<tag>" advert name. The tag is 7
- * hex digits of the SHA-256 of its BLE address; early builds used the 12-digit address itself. iOS
- * hides the address behind a per-phone UUID, so the device ID can't be used. ESP32 proxies use the
+ * Stable radio ID of a Companion Bootloader, read from its "GDFU 0xCDDEEFF" advert name: the last 7
+ * hex digits of its BLE address. Release 2026.12.2 used 7 hex digits of the address's SHA-256 and
+ * early builds the 12-digit address; both are still accepted. iOS hides the address behind a per-phone
+ * UUID, so the device ID can't be used. ESP32 proxies use the
  * same name format but keep their own profile in NVS. Only they have file storage, so
  * `hasFileStorage` makes this return null.
  */
