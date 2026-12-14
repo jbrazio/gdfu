@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to this project are documented in this file. Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow CalVer `YYYY.M.N`, where `N` is the build number.
+All notable changes to this project are documented in this file. Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow CalVer `YYYY.M.N`, where `N` counts the builds made that month. The build number `B` counts every build ever made. Android uses it as the versionCode and shows the version as `YYYY.M.N+B`; iOS uses it as the build number.
 
 ## [Unreleased]
 

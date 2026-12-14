@@ -131,7 +131,9 @@ To test the complete update path, run the application on a BLE-capable device, c
 
 ## Versioning and releases
 
-Versions use CalVer `YYYY.M.N`. `N` is the build number (Android `versionCode`, iOS `CFBundleVersion`), assigned by CI on each build and always increasing. The repository holds no version. Local builds take it from the nearest build tag, e.g. `2026.11.38-2-g1a2b3c4` two commits after build 38.
+Versions use CalVer `YYYY.M.N`, where `N` counts the builds made that month and restarts at 1 when the month changes (UTC). The build number `B` counts every build ever made and never resets. It is the Android `versionCode` and the iOS `CFBundleVersion`. Android and the app's About screen show `YYYY.M.N+B`.
+
+Both numbers live in [version.json](version.json). The Build workflow bumps them with `scripts/bump-version.py`, commits the bump to `master` and builds that commit. The build tag goes on that commit. Nothing else changes the file, so local builds show the version of the last CI build.
 
 User-facing changes go in the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md). `master` is built daily at 06:00 UTC or on demand via the Build workflow, and sent to internal and closed testers. Either run is skipped if `master` has not changed since the last build. Production is a manual promotion of an existing build.
 

@@ -10,9 +10,10 @@ android {
         applicationId "pt.meshcore.gdfu"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI passes -PversionCode/-PversionName (see build.yml); local builds take the name from the nearest build tag.
-        versionCode((findProperty("versionCode") ?: "1") as int)
-        versionName((findProperty("versionName") ?: "git describe --tags --match v[0-9]*".execute(null, rootDir).text.trim().drop(1) ?: "unknown") as String)
+        // version.json is bumped by build.yml: versionName is YYYY.M.N+B, versionCode is the total build count B.
+        def appVersion = new groovy.json.JsonSlurper().parse(new File(rootDir, "../version.json"))
+        versionCode(appVersion.build as int)
+        versionName("${appVersion.version}+${appVersion.build}" as String)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -39,6 +39,15 @@ python3 scripts/release-notes.py cut CHANGELOG.md 2026.11.142 2026-11-23 /tmp/ta
 python3 scripts/release-notes.py --selftest
 ```
 
+### `bump-version.py`
+
+Bump `version.json` for the next build. The Build workflow runs it, commits the result to `master` and builds that commit. `N` in `YYYY.M.N` goes up by one, or restarts at 1 when the UTC month changes. The build number `B` always goes up by one. The script prints `version`, `build` and `android` (`YYYY.M.N+B`) as `GITHUB_OUTPUT` lines. Requires Python's standard library only.
+
+```sh
+python3 scripts/bump-version.py show version.json
+python3 scripts/bump-version.py --selftest
+```
+
 ## Release credentials
 
 Do not commit credential files. These helpers store local secret files under the ignored `.secrets/` directory with restricted permissions. `--push` uploads secrets to GitHub and replaces existing values with the same names.

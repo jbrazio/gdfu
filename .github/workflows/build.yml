@@ -1,8 +1,8 @@
 name: Build
 
-# Daily (or manual) build of master: ship to testers, publish a GitHub pre-release.
+# Daily (or manual) build of master: bump version.json, ship to testers, publish a GitHub pre-release.
 # Production is a separate manual step (promote.yml) that reuses these exact store builds.
-# Runs skip when master's HEAD already has a build tag (from a scheduled or manual run); skipped runs leave gaps in build numbers.
+# Runs skip when master has not changed since the last build. Only runs that pass the tests use up a version.
 # PRs use test.yml.
 on:
   schedule:
@@ -16,47 +16,66 @@ concurrency:
   group: build
   cancel-in-progress: false # never abort a store upload
 
-env:
-  # Build number N = run_number + OFFSET (versionCode / CFBundleVersion). Moved from jbrazio/gdfu-application
-  # after build 39, so run #1 here is build 40.
-  # If this file is ever renamed or recreated (run_number restarts at 1), set OFFSET to the last build number.
-  VERSION_OFFSET: 39
-
 jobs:
-  # Leaves `code` empty (skipping every other job) when HEAD already has a build tag.
-  # android/ios skip via `needs: test`.
-  version:
+  # A commit is already built when a build tag contains it: the tag sits on its version bump commit.
+  # Leaves `build` empty (skipping every other job) in that case.
+  check:
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.v.outputs.code }}
-      name: ${{ steps.v.outputs.name }}
+      build: ${{ steps.c.outputs.build }}
     steps:
-      - id: v
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: c
         run: |
-          if gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].commit.sha' | grep -qx "$GITHUB_SHA"; then
+          if [[ -n $(git tag --contains "$GITHUB_SHA" --list 'v[0-9]*') ]]; then
             echo "::notice::$GITHUB_SHA already built, skipping"; exit 0
           fi
-          code=$((GITHUB_RUN_NUMBER + VERSION_OFFSET))
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "name=$(date -u +%Y.%-m).$code" >> "$GITHUB_OUTPUT"
+          echo "build=true" >> "$GITHUB_OUTPUT"
 
   test:
-    needs: version
-    if: needs.version.outputs.code != ''
+    needs: check
+    if: needs.check.outputs.build == 'true'
     uses: ./.github/workflows/test.yml
 
+  # Commits the next version to master (see scripts/bump-version.py); every later job builds that commit.
+  version:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.v.outputs.sha }}
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+      android: ${{ steps.v.outputs.android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Deploy key is the only bypass on the master ruleset (personal repos can't bypass the Actions bot).
+          ssh-key: ${{ secrets.CHANGELOG_DEPLOY_KEY }}
+      - id: v
+        run: |
+          out=$(python3 scripts/bump-version.py version.json)
+          echo "$out" >> "$GITHUB_OUTPUT"
+          android=$(sed -n 's/^android=//p' <<< "$out")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Build $android [skip ci]" version.json
+          # Rejected if master moved after this run started, so the build is the tested commit plus the bump.
+          git push origin HEAD:master
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   android:
-    needs: [test, version]
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      CODE: ${{ needs.version.outputs.code }}
-      NAME: ${{ needs.version.outputs.name }}
-      RELEASE_VERSION: ${{ needs.version.outputs.name }}
+      CODE: ${{ needs.version.outputs.build }}
+      NAME: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.sha }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -83,9 +102,10 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 
+      # versionCode and versionName come from version.json (android/app/build.gradle).
       - name: Build signed AAB + APK
         working-directory: android
-        run: ./gradlew --no-daemon bundleRelease assembleRelease -PversionCode="$CODE" -PversionName="$NAME"
+        run: ./gradlew --no-daemon bundleRelease assembleRelease
         env:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -115,15 +135,16 @@ jobs:
         run: rm -f "$RUNNER_TEMP/upload.jks"
 
   ios:
-    needs: [test, version]
+    needs: version
     runs-on: xcode-27 # Xcode 27 / iOS 27 SDK
     timeout-minutes: 40
     env:
-      CODE: ${{ needs.version.outputs.code }}
-      NAME: ${{ needs.version.outputs.name }}
-      RELEASE_VERSION: ${{ needs.version.outputs.name }}
+      CODE: ${{ needs.version.outputs.build }}
+      NAME: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.sha }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -157,19 +178,22 @@ jobs:
   # One pre-release (tag + notes, no binaries) per build, even if a store upload failed.
   release:
     needs: [version, android, ios]
-    if: ${{ !cancelled() && needs.version.outputs.code != '' }}
+    if: ${{ !cancelled() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      TAG: v${{ needs.version.outputs.name }}
+      TAG: v${{ needs.version.outputs.version }}
+      SHA: ${{ needs.version.outputs.sha }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.sha }}
       - run: python3 scripts/release-notes.py CHANGELOG.md "$RUNNER_TEMP/notes"
       - name: Create GitHub pre-release
         run: |
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" \
+          gh release create "$TAG" --target "$SHA" --title "$TAG" \
             --prerelease --notes-file "$RUNNER_TEMP/notes/github.md"
 
       # Keep the 10 newest pre-releases as promotion candidates (TestFlight builds expire after 90 days).
