@@ -1,7 +1,8 @@
 # Lanes called by .github/workflows/{build,promote,renew-signing,store-listing}.yml.
 # Store listings use fastlane's default layout: metadata/android/<locale>/ (supply), metadata/<locale>/ and
 # screenshots/<locale>/ (deliver). App Store name/description are symlinks to the Play title/full description.
-# Arguments arrive as strings: `fastlane <platform> <lane> code:142 name:2026.11.142 notes:/abs/dir`.
+# Arguments arrive as strings: `fastlane <platform> <lane> code:142 name:2027.1.3 notes:/abs/dir`.
+# `code` is the total build count from version.json, `name` its YYYY.M.N version.
 # `notes` is the output directory of scripts/release-notes.py.
 require "json"
 

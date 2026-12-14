@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to promote, e.g. 2026.11.142 (see the GitHub pre-releases)
+        description: Version to promote, e.g. 2027.1.3 (see the GitHub pre-releases)
         required: true
 
 permissions:
@@ -23,16 +23,31 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.v.outputs.code }}
+      android: ${{ steps.v.outputs.android }}
     env:
       VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - id: v
         run: |
-          [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{1,2}\.([0-9]+)$ ]] || { echo "::error::Version must look like 2026.11.142"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{1,2}\.([0-9]+)$ ]] || { echo "::error::Version must look like 2027.1.3"; exit 1; }
+          last=${BASH_REMATCH[1]}
           gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null \
             || { echo "::error::No GitHub release v$VERSION"; exit 1; }
-          echo "code=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          # The build number is in the tag's version.json. Tags from before version.json (up to v2026.12.65)
+          # used the build number as the last version field, with no "+B" in the Android versionName.
+          if content=$(gh api "repos/$GITHUB_REPOSITORY/contents/version.json?ref=v$VERSION" --jq .content 2> "$RUNNER_TEMP/err"); then
+            json=$(base64 -d <<< "$content")
+            [[ $(jq -r .version <<< "$json") == "$VERSION" ]] || { echo "::error::version.json at v$VERSION is not $VERSION"; exit 1; }
+            code=$(jq -r .build <<< "$json")
+            echo "android=$VERSION+$code" >> "$GITHUB_OUTPUT"
+          elif grep -q "HTTP 404" "$RUNNER_TEMP/err"; then
+            code=$last
+            echo "android=$VERSION" >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/err"; exit 1
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
 
   android:
     needs: resolve
@@ -41,6 +56,7 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
       CODE: ${{ needs.resolve.outputs.code }}
+      ANDROID_NAME: ${{ needs.resolve.outputs.android }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,7 +66,7 @@ jobs:
           ruby-version: '3.3'
           bundler-cache: true
       - run: python3 scripts/release-notes.py CHANGELOG.md "$RUNNER_TEMP/notes"
-      - run: bundle exec fastlane android promote code:"$CODE" name:"$VERSION" notes:"$RUNNER_TEMP/notes"
+      - run: bundle exec fastlane android promote code:"$CODE" name:"$ANDROID_NAME" notes:"$RUNNER_TEMP/notes"
         env:
           SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
 
