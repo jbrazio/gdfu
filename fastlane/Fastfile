@@ -58,8 +58,8 @@ platform :android do
 end
 
 platform :ios do
-  # Build, sign with the match certificate and send to TestFlight internal + external testers.
-  lane :beta do |o|
+  # Build and sign with the match certificate. No upload. build.yml uploads only after both platforms have built.
+  lane :build do |o|
     asc_key
     setup_ci
     match(readonly: true)
@@ -74,8 +74,13 @@ platform :ios do
                                  code_sign_identity: "Apple Distribution")
     build_app(project: project, scheme: "App", configuration: "Release", export_method: "app-store",
               output_directory: o.fetch(:output), output_name: "gdfu_ios-#{o.fetch(:name)}.ipa")
+  end
+
+  # Send a CI-built IPA to TestFlight internal + external testers.
+  lane :beta do |o|
+    asc_key
     # ponytail: TestFlight notes in en-GB only; add locales once the TestFlight listing has them.
-    upload_to_testflight(groups: [TESTFLIGHT_GROUP], distribute_external: true, notify_external_testers: true,
+    upload_to_testflight(ipa: o.fetch(:ipa), groups: [TESTFLIGHT_GROUP], distribute_external: true, notify_external_testers: true,
                          localized_build_info: { "en-GB" => { whats_new: store_notes(o).fetch("en-GB") } })
   end
 
