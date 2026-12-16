@@ -31,7 +31,10 @@ import {
   GDFU_CHAR_UUIDS,
   companionRadioId,
   companionStartupProfile,
+  companionStartupTxPower,
   isNativeBleRuntime,
+  TX_POWER_MAX_DBM,
+  TX_POWER_MIN_DBM,
   parseRadioConfig,
   parseVersionCaps,
   encodeRadioConfig,
@@ -51,8 +54,7 @@ const PROFILE_LABEL: Record<number, string> = {
 };
 
 const PROFILE_KEY = "gdfu.companionProfile.";
-const TX_POWER_MIN = 10;
-const TX_POWER_MAX = 22;
+const TX_POWER_KEY = "gdfu.companionTxPower.";
 
 export function ProxySection({
   connection,
@@ -120,8 +122,9 @@ export function ProxySection({
     onStorage(supportedStorage);
     const parsedCaps = parseVersionCaps(capsRaw);
     let parsedConfig = parseRadioConfig(configRaw);
-    // The ESP32 proxy reports the profile it keeps in NVS. The Companion Bootloader always boots on
-    // 433 MHz, so restore the last profile used with this radio, or 868 MHz the first time.
+    // The ESP32 proxy reports the profile and TX power it keeps in NVS. The Companion Bootloader
+    // always boots on 433 MHz with its default TX power, so restore the last profile and TX power
+    // used with this radio, or 868 MHz and the boot TX power the first time.
     const radioId = companionRadioId(client.proxyName, supportedStorage !== null);
     companionId.current = radioId;
     if (radioId && parsedConfig) {
@@ -129,13 +132,19 @@ export function ProxySection({
         localStorage.getItem(PROFILE_KEY + radioId),
         (p) => !parsedCaps || (parsedCaps.profilesMask & (1 << (p - 1))) !== 0,
       );
-      if (profile !== parsedConfig.profile) {
-        try {
+      try {
+        if (profile !== parsedConfig.profile) {
           await client.writeCharacteristic(GDFU_CHAR_UUIDS.radioConfig, encodeRadioConfig({ ...parsedConfig, profile }));
           parsedConfig = parseRadioConfig(await client.readCharacteristic(GDFU_CHAR_UUIDS.radioConfig));
-        } catch (error) {
-          setConfigError(error); // keep the profile the proxy reported
         }
+        // After the profile, in case switching profile resets the TX power.
+        const power = companionStartupTxPower(localStorage.getItem(TX_POWER_KEY + radioId));
+        if (power !== null && parsedConfig && power !== parsedConfig.txPowerDbm) {
+          await client.writeCharacteristic(GDFU_CHAR_UUIDS.txPower, new Uint8Array([power]).buffer);
+          parsedConfig = parseRadioConfig(await client.readCharacteristic(GDFU_CHAR_UUIDS.radioConfig));
+        }
+      } catch (error) {
+        setConfigError(error); // keep the settings the proxy last reported
       }
     }
     setCaps(parsedCaps);
@@ -196,6 +205,10 @@ export function ProxySection({
       try {
         await client.writeCharacteristic(GDFU_CHAR_UUIDS.txPower, new Uint8Array([power]).buffer);
         const updated = parseRadioConfig(await client.readCharacteristic(GDFU_CHAR_UUIDS.radioConfig));
+        const radioId = companionId.current;
+        if (radioId && updated) {
+          localStorage.setItem(TX_POWER_KEY + radioId, String(updated.txPowerDbm));
+        }
         setConfig(updated);
         onRadioConfig(updated);
       } catch (error) {
@@ -238,7 +251,7 @@ export function ProxySection({
   const connected = connection === "connected";
   const locked = !connected || dfuActive;
   // ponytail: proxy firmware accepts 10–22 dBm; keep an out-of-range current value selectable.
-  const powers = [...new Set([...Array.from({ length: TX_POWER_MAX - TX_POWER_MIN + 1 }, (_, i) => TX_POWER_MIN + i), ...(config ? [config.txPowerDbm] : [])])].sort((a, b) => a - b);
+  const powers = [...new Set([...Array.from({ length: TX_POWER_MAX_DBM - TX_POWER_MIN_DBM + 1 }, (_, i) => TX_POWER_MIN_DBM + i), ...(config ? [config.txPowerDbm] : [])])].sort((a, b) => a - b);
   const firmware = release ?? (caps ? `v${caps.firmwareVersion}` : null);
 
   return (

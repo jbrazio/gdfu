@@ -169,6 +169,16 @@ export function companionStartupProfile(saved: string | null, supported: (profil
   return [1, 2, 3].includes(profile) && supported(profile) ? profile : 2;
 }
 
+/** TX power range the proxy firmware accepts, in dBm. */
+export const TX_POWER_MIN_DBM = 10;
+export const TX_POWER_MAX_DBM = 22;
+
+/** The last TX power used with a Companion Bootloader, or null to keep the one it booted with. */
+export function companionStartupTxPower(saved: string | null): number | null {
+  const power = saved === null || saved.trim() === "" ? NaN : Number(saved);
+  return Number.isInteger(power) && power >= TX_POWER_MIN_DBM && power <= TX_POWER_MAX_DBM ? power : null;
+}
+
 export function parseRadioConfig(raw: DataView): RadioConfig | null {
   if (raw.byteLength < 18) {
     return null;

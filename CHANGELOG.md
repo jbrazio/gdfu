@@ -18,7 +18,7 @@ All notable changes to this project are documented in this file. Format inspired
 - Firmware names now show the radio band, on both stable releases and pre-releases, when the file has one, for example "Heltec T114 Bootloader (433)". The offline library shows the band as a chip.
 - Firmware names now capitalise each word and spell acronyms such as RS232, TCXO and BLE in capitals.
 - The offline library is now sorted by file name.
-- On connect, the app now switches a Companion Bootloader to the last radio profile used with that board, or to 868 MHz the first time. ESP32 proxies keep their saved profile. Both now advertise as `GDFU 0x` and the last 7 hex digits of the board's BLE address. The app tells them apart by checking for the file storage only the ESP32 proxy has.
+- On connect, the app now switches a Companion Bootloader to the last radio profile and TX power used with that board, or to 868 MHz the first time. ESP32 proxies keep their saved settings. Both now advertise as `GDFU 0x` and the last 7 hex digits of the board's BLE address. The app tells them apart by checking for the file storage only the ESP32 proxy has.
 
 ### Fixed
 
