@@ -11,6 +11,7 @@ import {
   isNativeNotConnected,
   companionRadioId,
   companionStartupProfile,
+  companionStartupTxPower,
   parseDiscovery,
   proxyScanOptions,
   GDFU_SERVICE_UUID,
@@ -128,3 +129,12 @@ assert.equal(companionStartupProfile("3", all), 3);
 assert.equal(companionStartupProfile(null, all), 2);
 assert.equal(companionStartupProfile("junk", all), 2);
 assert.equal(companionStartupProfile("3", (p) => p !== 3), 2);
+assert.equal(companionStartupTxPower("17"), 17);
+assert.equal(companionStartupTxPower("10"), 10);
+assert.equal(companionStartupTxPower("22"), 22);
+assert.equal(companionStartupTxPower(null), null, "nothing saved keeps the boot TX power");
+assert.equal(companionStartupTxPower(""), null);
+assert.equal(companionStartupTxPower("junk"), null);
+assert.equal(companionStartupTxPower("9"), null, "below the proxy's range");
+assert.equal(companionStartupTxPower("23"), null, "above the proxy's range");
+assert.equal(companionStartupTxPower("12.5"), null);
