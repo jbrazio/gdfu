@@ -182,16 +182,25 @@ jobs:
             || { echo "::error::IPA is not build $CODE / version $NAME"; exit 1; }
           codesign --verify --strict "$app"
 
-      # Kept 90 days. The publish jobs upload this exact file.
+      # Transporter needs a Mac, so the upload happens here rather than in publish-ios. Returns as soon as
+      # the file is in; publish-ios waits for Apple's processing on Linux.
+      - name: Upload to App Store Connect
+        run: bundle exec fastlane ios upload ipa:"$PWD/dist/gdfu_ios-$NAME.ipa"
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+
+      # Kept 90 days, for inspection: the file is already uploaded.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-release
           path: dist/*.ipa
           if-no-files-found: error
 
-  # Nothing below runs unless both platforms built and passed their checks. One store upload can still
-  # fail after the other went through. The GitHub pre-release needs both, and without its tag the next
-  # scheduled run builds master again.
+  # Nothing below runs unless both platforms built and passed their checks. One store can still fail after
+  # the other went through. The GitHub pre-release needs both, and without its tag the next scheduled run
+  # builds master again.
   publish-android:
     needs: [version, android, ios]
     runs-on: ubuntu-latest
@@ -217,11 +226,15 @@ jobs:
         env:
           SUPPLY_JSON_KEY_DATA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
 
+  # The IPA is already in App Store Connect (see ios). This waits for Apple to process it, usually 2 to 15
+  # minutes but sometimes far longer, then distributes it with the TestFlight notes. App Store Connect API
+  # calls only, so Linux. Uploads nothing: if Apple outlasts the timeout, rerun this job and release.
   publish-ios:
     needs: [version, android, ios]
-    runs-on: macos-26 # Upload only. Transporter ships with any Xcode, so this needn't wait for an xcode-27 machine.
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 60 # the lane gives up at 50
     env:
+      CODE: ${{ needs.version.outputs.build }}
       NAME: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -231,13 +244,9 @@ jobs:
         with:
           ruby-version: '3.3'
           bundler-cache: true
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ios-release
-          path: dist
       - run: python3 scripts/release-notes.py CHANGELOG.md "$RUNNER_TEMP/notes"
-      - name: Upload to TestFlight
-        run: bundle exec fastlane ios beta ipa:"$PWD/dist/gdfu_ios-$NAME.ipa" notes:"$RUNNER_TEMP/notes"
+      - name: TestFlight
+        run: bundle exec fastlane ios beta code:"$CODE" name:"$NAME" notes:"$RUNNER_TEMP/notes"
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
