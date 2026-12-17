@@ -49,6 +49,7 @@ export const ko: Record<MessageKey, string> = {
   dfuValidating: "Firmware 전송이 완료되었습니다. 장치가 이미지를 검증하고 재시작하기를 기다리는 중이며, 최대 40초가 소요될 수 있습니다.",
   dfuCancelled: "업데이트가 취소되었습니다. 기기는 현재 firmware를 유지합니다.",
   dfuSuccess: "Firmware 기록 및 검증이 완료되었습니다. 대상이 새 애플리케이션으로 재부팅되었습니다.",
+  dfuSuccessBootloader: "bootloader가 설치되고 검증되었습니다. 이 업데이트로 firmware가 지워졌으므로 이제 firmware를 다시 flash해야 합니다. 대상은 bootloader 모드로 유지되며 대상 목록에 다시 표시됩니다.",
   firmwareTitle: "Firmware",
   firmwareHelp: "Firmware ZIP 파일을 다운로드하거나 가져오십시오.",
   firmwareSelected: "{name} 선택됨",

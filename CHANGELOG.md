@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Changed
 
+- After a bootloader update over radio the app tells you the firmware was erased and must be reflashed.
 - The update result now shows two checks: the image validated on the target, and the target rebooted into it (for a bootloader, with the bootloader for the right board). A forced update that cannot be confirmed over radio is reported as such instead of as a failure.
 - After a successful update, the time taken and bytes transferred stay on screen. The button becomes "Flash another target", which clears the target and firmware choices but keeps the proxy connected.
 - The firmware download list now labels the meshcore.io source "MeshCore" instead of "Community", and the source order has been updated.

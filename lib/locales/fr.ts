@@ -49,6 +49,7 @@ export const fr: Record<MessageKey, string> = {
   dfuValidating: "Firmware entièrement envoyé. En attente de la validation de l'image et du redémarrage de l'appareil ; cela peut prendre jusqu'à 40 secondes.",
   dfuCancelled: "Mise à jour annulée. L'appareil conserve son firmware actuel.",
   dfuSuccess: "Firmware flashé et vérifié. La cible a redémarré sur la nouvelle application.",
+  dfuSuccessBootloader: "Bootloader installé et vérifié. Cette mise à jour a effacé le firmware : vous devez maintenant reflasher le firmware. La cible reste en mode bootloader et réapparaît dans la liste des cibles.",
   firmwareTitle: "Firmware",
   firmwareHelp: "Téléchargez ou importez un ZIP de firmware.",
   firmwareSelected: "{name} sélectionné",

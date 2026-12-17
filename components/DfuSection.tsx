@@ -223,7 +223,7 @@ export function DfuSection({
         {active && <Alert severity="info" icon={false}>{t("keepNear")}</Alert>}
         {phase === "success" && (
           <Alert severity="success">
-            {t("dfuSuccess")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
+            {t(bootloaderPackage ? "dfuSuccessBootloader" : "dfuSuccess")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
           </Alert>
         )}
         {phase === "unverified" && <Alert severity="warning">{t("errForcedUnverified")}</Alert>}

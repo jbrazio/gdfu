@@ -448,6 +448,10 @@ test("errorText covers the incompatible-bootloader NACK", () => {
   assert.match(translate("en-GB", "dfuErr15"), /GFSK/);
 });
 
+test("bootloader success text tells the user to reflash the firmware", () => {
+  assert.match(translate("en-GB", "dfuSuccessBootloader"), /reflash the firmware/);
+});
+
 test("errorText explains the radio bootloader-only rejection", () => {
   assert.match(translate("en-GB", "dfuErr8"), /_nosd/);
 });

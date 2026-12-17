@@ -49,6 +49,7 @@ export const de: Record<MessageKey, string> = {
   dfuValidating: "Firmware vollständig übertragen. Warten auf die Validierung des Images und den Neustart des Geräts; dies kann bis zu 40 Sekunden dauern.",
   dfuCancelled: "Update abgebrochen. Das Gerät behält seine aktuelle Firmware.",
   dfuSuccess: "Firmware geflasht und verifiziert. Das Ziel wurde mit der neuen Anwendung neu gestartet.",
+  dfuSuccessBootloader: "Bootloader installiert und verifiziert. Dieses Update hat die Firmware gelöscht: Sie müssen die Firmware jetzt neu flashen. Das Ziel bleibt im Bootloader-Modus und erscheint wieder in der Zielliste.",
   firmwareTitle: "Firmware",
   firmwareHelp: "Laden Sie ein Firmware-ZIP herunter oder importieren Sie es.",
   firmwareSelected: "{name} ausgewählt",

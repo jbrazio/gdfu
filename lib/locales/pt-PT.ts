@@ -49,6 +49,7 @@ export const ptPT: Record<MessageKey, string> = {
   dfuValidating: "Firmware enviado na totalidade. A aguardar que o dispositivo valide a imagem e reinicie; este processo pode demorar até 40 segundos.",
   dfuCancelled: "Atualização cancelada. O dispositivo mantém o firmware atual.",
   dfuSuccess: "Firmware gravado e verificado. O alvo reiniciou com a nova aplicação.",
+  dfuSuccessBootloader: "Bootloader instalado e verificado. Esta actualização apagou o firmware: tem agora de regravar o firmware. O alvo permanece em modo bootloader e volta a aparecer na lista de alvos.",
   firmwareTitle: "Firmware",
   firmwareHelp: "Transfira ou importe um ZIP de firmware.",
   firmwareSelected: "Selecionado {name}",

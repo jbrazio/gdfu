@@ -65,6 +65,7 @@ const enGB = {
   dfuValidating: "All firmware sent. Waiting for the device to validate the image and restart; this can take up to 40 seconds.",
   dfuCancelled: "Update cancelled. The device keeps its current firmware.",
   dfuSuccess: "Firmware flashed and verified. The target has rebooted into the new application.",
+  dfuSuccessBootloader: "Bootloader installed and verified. This update erased the firmware: you must now reflash the firmware. The target stays in bootloader mode and is listed as a target again.",
   // firmware
   firmwareTitle: "Firmware",
   firmwareHelp: "Download or import a firmware ZIP.",

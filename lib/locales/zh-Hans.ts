@@ -49,6 +49,7 @@ export const zhHans: Record<MessageKey, string> = {
   dfuValidating: "Firmware 已全部发送。正在等待设备校验映像并重启，最长可能需要 40 秒。",
   dfuCancelled: "更新已取消。设备将保留当前 firmware。",
   dfuSuccess: "Firmware 已写入并通过校验。目标已重启并运行新应用程序。",
+  dfuSuccessBootloader: "bootloader 已安装并通过验证。此更新已擦除 firmware：现在必须重新刷写 firmware。目标保持在 bootloader 模式，并再次出现在目标列表中。",
   firmwareTitle: "Firmware",
   firmwareHelp: "下载或导入 firmware ZIP 文件。",
   firmwareSelected: "已选择 {name}",
