@@ -6,12 +6,16 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Added
 
+- Before an update the app checks that the bootloader or firmware package matches the target's board and band. A mismatch shows a warning and you can still force the update.
 - You can now flash a bootloader that is not a GDFU build, such as OTAFIX, over radio after confirming. The target loses radio DFU afterwards. This needs the matching proxy and bootloader updates.
 - ZephCore is a new firmware download source. It lists repeater builds only.
-- GDFU Bootloader is a new firmware download source. It lists repeater builds only, and only the bootloader-only packages that keep the target's SoftDevice when a release has them.
+- GDFU Bootloader is a new firmware download source. It lists repeater builds only, and only the SoftDevice packages (_s140) when a release has them, because the target refuses bootloader-only packages (_nosd) over radio. Loading a _nosd package explains that it is a USB serial update that keeps the firmware.
 
 ### Changed
 
+- The bootloader help now explains the radio path (_s140, firmware erased) and the USB path (_nosd.zip, firmware kept), and the code 15 message no longer refers to a confirmation the app does not offer.
+- After a bootloader update over radio the app tells you the firmware was erased and must be reflashed.
+- The update result now shows two checks: the image validated on the target, and the target rebooted into it (for a bootloader, with the bootloader for the right board, named in the message). A forced bootloader update that cannot be confirmed over radio is reported as such, with a reminder that the firmware was erased, instead of as a failure.
 - After a successful update, the time taken and bytes transferred stay on screen. The button becomes "Flash another target", which clears the target and firmware choices but keeps the proxy connected.
 - The firmware download list now labels the meshcore.io source "MeshCore" instead of "Community", and the source order has been updated.
 - Each firmware download source now lists its 5 newest releases and always includes at least one stable release.
@@ -24,6 +28,7 @@ All notable changes to this project are documented in this file. Format inspired
 
 - A refused bootloader package now explains that it is not a GFSK build for the target, instead of reporting invalid image metadata.
 - Leaving the proxy storage screen no longer sometimes clears the proxy details, selected target or chosen firmware.
+- European Portuguese now uses the pre-Acordo spelling throughout ("actualização", "seleccione").
 - If the proxy link drops while the app is in the background, the app now shows it as disconnected instead of reporting "Not connected to device" on retry.
 - Disconnecting from the proxy now clears the target list, chosen firmware and update progress.
 

@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import type { DiscoveredTarget } from "./bluetooth";
+import { bootloaderKeepsRadioDfu, checkCompatibility, firmwareBoards, forceFinish, readBootloaderMarker, sessionVerification } from "./compat";
+import type { DfuManifest, FirmwareImage } from "./firmware";
+
+// Firmware packages carry no board metadata; the file name is all there is.
+const names: [string, number[]][] = [
+  ["Heltec_t114_repeater-v1.19.0-a292187.zip", [1]],
+  ["Heltec_t114_without_display_repeater-v1.19.0-a292187.zip", [1]],
+  ["heltec_t114-repeater-noscreen-e6da09f.zip", [1]],
+  ["firmware-heltec-mesh-node-t114-2.7.0-ota.zip", [1]],
+  ["ProMicro_repeater-2026.9.2-lusofw-6ad664c.zip", [2]],
+  ["promicro_sx1262-repeater-e6da09f.zip", [2]],
+  ["firmware-nrf52_promicro_diy_tcxo-2.7.0-ota.zip", [2]],
+  ["SenseCap_Solar_repeater-2026.9.2-lusofw-6ad664c.zip", [3]],
+  ["sensecap_solar-repeater-e6da09f.zip", [3]],
+  ["firmware-seeed_solar_node-2.7.0-ota.zip", [3]],
+  ["sensecap_solar_p1_repeater-2026.12.3_868_s140_7.3.0.zip", [3]],
+  ["RAK_3401_repeater-2026.9.2-lusofw-6ad664c.zip", [4]],
+  ["rak3401_1watt-repeater-e6da09f.zip", [4]],
+  ["RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip", [5]],
+  ["rak4631-repeater-e6da09f.zip", [5]],
+  ["Xiao_nrf52_repeater-2026.9.2-lusofw-6ad664c.zip", [6, 7]],
+  ["xiao_nrf52840-repeater-e6da09f.zip", [6, 7]],
+  ["firmware-seeed_xiao_nrf52840_kit-2.7.0-ota.zip", [6, 7]],
+  ["wio_tracker_l1-repeater-e6da09f.zip", [8]],
+  ["wio_tracker_l1_1w-repeater-e6da09f.zip", [8]],
+  ["gat562_30s-repeater-e6da09f.zip", []],
+];
+for (const [name, boards] of names) {
+  assert.deepEqual(firmwareBoards(name), boards, name);
+}
+
+{
+  const image = new Uint8Array(96);
+  assert.equal(readBootloaderMarker(image, 16, 0), null, "no bootloader in the package");
+  assert.equal(readBootloaderMarker(image, 16, 80), null, "OTAFIX / stock BLE");
+  image.set(new TextEncoder().encode("GDFU-RF:b3:p2\0"), 26);
+  assert.deepEqual(readBootloaderMarker(image, 16, 80), { board: 3, profile: 2 });
+  assert.equal(readBootloaderMarker(image, 48, 48), null, "marker in the SoftDevice part does not count");
+  const twoDigit = new Uint8Array(96);
+  twoDigit.set(new TextEncoder().encode("GDFU-RF:b3:p12\0"), 30);
+  assert.deepEqual(readBootloaderMarker(twoDigit, 16, 80), { board: 3, profile: 12 }, "NUL terminator: p12 is not p1");
+  const unterminated = new Uint8Array(96);
+  unterminated.set(new TextEncoder().encode("GDFU-RF:b3:p2X"), 30);
+  assert.equal(readBootloaderMarker(unterminated, 16, 80), null, "marker must end with NUL");
+}
+
+{
+  const marker = new TextEncoder().encode("GDFU-RF:b1:p1\0");
+  const image = new Uint8Array(64);
+  assert.equal(bootloaderKeepsRadioDfu(image, 16, 0), true);
+  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), false);
+  image.set(marker, 0);
+  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), false);
+  image.set(marker, 40);
+  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), true);
+}
+
+const manifest: DfuManifest = { dfuVersion: 0.5, deviceType: 82, deviceRevision: 52840, applicationVersion: 0, softdeviceReq: [], firmwareCrc16: null, sdSize: 0, blSize: 0 };
+function image(name: string, sdSize: number, blSize: number, marker?: string): FirmwareImage {
+  const appData = new Uint8Array(Math.max(64, sdSize + blSize));
+  if (marker) {
+    appData.set(new TextEncoder().encode(`${marker}\0`), sdSize + 8);
+  }
+  return { name, initData: new Uint8Array(14), appData, manifest: { ...manifest, sdSize, blSize }, computedCrc16: 0, sizeBytes: appData.length };
+}
+const target = (board: number, profile = 1): DiscoveredTarget => ({ targetId: 1, profile, rssi: -70, ttlSeconds: 5, board });
+
+assert.deepEqual(checkCompatibility(image("heltec_t114_repeater-2026.12.3_433_s140_7.3.0.zip", 32, 32, "GDFU-RF:b1:p1"), target(1)), { status: "match" });
+assert.deepEqual(
+  checkCompatibility(image("sensecap_solar_p1_repeater-2026.12.3_433_s140_7.3.0.zip", 32, 32, "GDFU-RF:b3:p1"), target(1)),
+  { status: "mismatch", reason: "board", expected: "SenseCAP Solar P1", actual: "Heltec T114" },
+);
+assert.deepEqual(
+  checkCompatibility(image("heltec_t114_repeater-2026.12.3_868_s140_7.3.0.zip", 32, 32, "GDFU-RF:b1:p2"), target(1)),
+  { status: "mismatch", reason: "band", expected: "868 MHz", actual: "433 MHz" },
+);
+assert.deepEqual(checkCompatibility(image("sensecap_solar_p1_repeater-2026.12.3_433_s140_7.3.0.zip", 32, 32, "GDFU-RF:b3:p1"), target(0)), { status: "unknown" }, "unknown target board: the band is checked, the board cannot be");
+assert.deepEqual(
+  checkCompatibility(image("sensecap_solar_p1_repeater-2026.12.3_868_s140_7.3.0.zip", 32, 32, "GDFU-RF:b3:p2"), target(0)),
+  { status: "mismatch", reason: "band", expected: "868 MHz", actual: "433 MHz" },
+  "unknown target board: a band mismatch is still reported",
+);
+assert.deepEqual(checkCompatibility(image("otafix_s140.zip", 32, 32), target(1)), { status: "unknown" }, "non-GDFU bootloader: the downgrade confirm handles it");
+assert.deepEqual(checkCompatibility(image("heltec_t114_repeater-2026.12.3_433_nosd.zip", 0, 64, "GDFU-RF:b1:p1"), target(1)), { status: "mismatch", reason: "bootloaderOnly", expected: "_s140", actual: "_nosd" });
+assert.deepEqual(checkCompatibility(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0), target(1)), { status: "match" });
+assert.deepEqual(checkCompatibility(image("Xiao_nrf52_repeater-2026.9.2-lusofw-6ad664c.zip", 0, 0), target(7)), { status: "match" });
+assert.deepEqual(
+  checkCompatibility(image("SenseCap_Solar_repeater-2026.9.2-lusofw-6ad664c.zip", 0, 0), target(1)),
+  { status: "mismatch", reason: "board", expected: "SenseCAP Solar P1", actual: "Heltec T114" },
+);
+assert.deepEqual(checkCompatibility(image("gat562_30s-repeater-e6da09f.zip", 0, 0), target(1)), { status: "unknown" });
+assert.deepEqual(checkCompatibility(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0), target(0)), { status: "unknown" });
+
+console.log("compat tests passed");
+
+// Session verification options derived from the package (what page.tsx hands to DfuSession).
+assert.deepEqual(sessionVerification(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0)), { expectBeacon: false, expectedBoard: 0 }, "firmware must boot, not beacon");
+assert.deepEqual(sessionVerification(image("heltec_t114_repeater-2026.12.3_433_s140_7.3.0.zip", 32, 32, "GDFU-RF:b1:p1")), { expectBeacon: true, expectedBoard: 1 }, "GDFU bootloader beacons again with its board");
+assert.deepEqual(sessionVerification(image("otafix_s140.zip", 32, 32)), { expectBeacon: false, expectedBoard: 0 }, "non-GDFU bootloader never beacons");
+assert.deepEqual(sessionVerification(image("s140_only.zip", 64, 0)), { expectBeacon: true, expectedBoard: 0 }, "SoftDevice-only keeps the GDFU bootloader, which beacons");
+console.log("sessionVerification tests passed");
+
+// FINISH force flag: only a bootloader package can trip the target's marker check, so only a
+// bootloader package is forced. A firmware board mismatch is the user's call, not the target's.
+assert.equal(forceFinish(image("heltec_t114_repeater-2026.12.3_433_s140_7.3.0.zip", 32, 32, "GDFU-RF:b1:p1"), { status: "match" }), false);
+assert.equal(forceFinish(image("heltec_t114_repeater-2026.12.3_433_s140_7.3.0.zip", 32, 32, "GDFU-RF:b1:p1"), { status: "mismatch", reason: "band", expected: "868 MHz", actual: "433 MHz" }), true);
+assert.equal(forceFinish(image("otafix_s140.zip", 32, 32), { status: "unknown" }), true, "non-GDFU bootloader: downgrade");
+assert.equal(forceFinish(image("SenseCap_Solar_repeater-2026.9.2-lusofw-6ad664c.zip", 0, 0), { status: "mismatch", reason: "board", expected: "SenseCAP Solar P1", actual: "Heltec T114" }), false, "firmware mismatch is not forced");
+assert.equal(forceFinish(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0), { status: "match" }), false);

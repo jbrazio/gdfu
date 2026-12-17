@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bootloaderKeepsRadioDfu, DfuSession, encodeStartPayload, errorText, startErrorText, type DfuProgress } from "./dfu";
+import { DfuSession, encodeStartPayload, errorText, startErrorText, type DfuProgress } from "./dfu";
 import { translate } from "./i18n";
 import { GDFU_CHAR_UUIDS, ProxyState, type GdfuBle, type ProxyStatusFrame } from "./bluetooth";
 
@@ -212,6 +212,7 @@ test("DfuSession treats a returning beacon as success after a bootloader update"
     appData,
     sdSize: 128,
     blSize: 64,
+    expectBeacon: true,
     bootVerifyTimeoutMs: 150,
     onProgress: (value) => phases.push(value),
   });
@@ -229,11 +230,105 @@ test("DfuSession fails a bootloader update whose target never beacons again", as
     appData,
     sdSize: 128,
     blSize: 64,
+    expectBeacon: true,
     bootVerifyTimeoutMs: 150,
     onProgress: () => undefined,
   });
 
   await assert.rejects(session.run(), /bootloader update not confirmed/);
+});
+
+/** Live entry for target 1 whose proxy appends the beacon board byte (newer proxies). */
+const liveDiscoveryWithBoard = (board: number) => () => new DataView(new Uint8Array([1, 0, 0, 0, 1, 1, 196, 0, 5, board]).buffer);
+
+/** The proxy reports the target's FINISH NACK: image failed validation in flash. */
+class FinishNackBle extends FakeBle {
+  async writeCharacteristic(uuid: string, value: ArrayBuffer, withoutResponse = false): Promise<void> {
+    if (uuid === GDFU_CHAR_UUIDS.command && new Uint8Array(value)[0] === 5) {
+      this.writes.push({ uuid, withoutResponse, bytes: [...new Uint8Array(value)] });
+      const listener = (this as unknown as { statusListener: ((frame: ProxyStatusFrame) => void) | null }).statusListener;
+      queueMicrotask(() => listener?.({ state: ProxyState.Error, acceptedBytes: 196, confirmedBytes: 196, lastError: 15, ackRssi: null }));
+      return;
+    }
+    return super.writeCharacteristic(uuid, value, withoutResponse);
+  }
+}
+
+test("bootloader update passes both checks: validated in flash, then back with the expected board", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(liveDiscoveryWithBoard(1))(ble);
+  const phases: DfuProgress[] = [];
+  await new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, expectedBoard: 1,
+    bootVerifyTimeoutMs: 150, onProgress: (value) => phases.push(value),
+  }).run();
+  const order = phases.map((value) => value.phase);
+  assert.ok(order.indexOf("finishing") < order.indexOf("verifying"), "verifying follows finishing");
+  assert.ok(order.indexOf("verifying") < order.indexOf("success"));
+  assert.ok(phases.filter((value) => value.phase === "finishing").every((value) => value.validated === false));
+  assert.ok(phases.slice(order.indexOf("verifying")).every((value) => value.validated === true));
+});
+
+test("bootloader update fails the reboot check when another board's bootloader answers", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(liveDiscoveryWithBoard(3))(ble);
+  const phases: DfuProgress[] = [];
+  const run = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, expectedBoard: 1,
+    bootVerifyTimeoutMs: 150, onProgress: (value) => phases.push(value),
+  }).run();
+  await assert.rejects(run, (error: unknown) => {
+    const failure = error as { key?: string; params?: Record<string, unknown> };
+    return failure.key === "errBootloaderBoardMismatch"
+      && failure.params?.expected === "Heltec T114" && failure.params?.actual === "SenseCAP Solar P1";
+  });
+  assert.equal(phases.at(-1)?.phase, "failed");
+  assert.equal(phases.at(-1)?.validated, true);
+});
+
+test("forced bootloader update without a beacon ends unverified, not failed", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  const phases: DfuProgress[] = [];
+  await new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, expectedBoard: 3, forceBootloader: true,
+    bootVerifyTimeoutMs: 50, onProgress: (value) => phases.push(value),
+  }).run();
+  assert.equal(phases.at(-1)?.phase, "unverified");
+  assert.equal(phases.at(-1)?.validated, true);
+});
+
+test("a FINISH NACK fails the flash validation check before any reboot check", async () => {
+  const ble = new FinishNackBle();
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  const phases: DfuProgress[] = [];
+  const run = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true,
+    bootVerifyTimeoutMs: 50, onProgress: (value) => phases.push(value),
+  }).run();
+  await assert.rejects(run, (error: unknown) => (error as { key?: string }).key === "errPostvalidation");
+  assert.equal(phases.at(-1)?.phase, "failed");
+  assert.equal(phases.at(-1)?.validated, false);
+  assert.ok(!phases.some((value) => value.phase === "verifying"));
+});
+
+test("cancel after FINISH is acknowledged does not abort the reboot check", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  const phases: DfuProgress[] = [];
+  const session = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, bootVerifyTimeoutMs: 100,
+    onProgress: (value) => {
+      phases.push(value);
+      if (value.phase === "verifying") {
+        session.cancel(); // the image is already validated in flash: nothing left to cancel
+      }
+    },
+  });
+  await session.run();
+  assert.equal(phases.at(-1)?.phase, "success");
+  const commands = ble.writes.filter((write) => write.uuid === GDFU_CHAR_UUIDS.command).map((write) => write.bytes[0]);
+  assert.equal(commands.lastIndexOf(3) < commands.indexOf(5), true, "no ABORT after FINISH (the first ABORT is the pre-session reset)");
 });
 
 test("encodeStartPayload sets SoftDevice/bootloader mode and sizes", () => {
@@ -371,20 +466,24 @@ test("START rejection code 2 reads as busy target, not profile mismatch", () => 
   assert.match(translate("en-GB", startErrorText(3).key), /wrong or missing target/);
 });
 
-test("bootloaderKeepsRadioDfu finds the GFSK marker only inside the bootloader", () => {
-  const marker = new TextEncoder().encode("GDFU-RF:b1:p1");
-  const image = new Uint8Array(64);
-  assert.equal(bootloaderKeepsRadioDfu(image, 16, 0), true); // no bootloader in the package
-  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), false); // OTAFIX / stock BLE
-  image.set(marker, 0); // marker in the SoftDevice part does not count
-  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), false);
-  image.set(marker, 40);
-  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), true);
-});
-
 test("errorText covers the incompatible-bootloader NACK", () => {
   assert.deepEqual(errorText(15), { key: "dfuErr15" });
-  assert.match(translate("en-GB", "dfuErr15"), /GFSK/);
+  assert.match(translate("en-GB", "dfuErr15"), /board and band/);
+  assert.doesNotMatch(translate("en-GB", "dfuErr15"), /confirm the downgrade/, "the UI offers no confirmation after a NACK");
+  assert.match(translate("en-GB", "tutorialFlashBootloaderBody"), /_nosd\.zip/);
+});
+
+test("bootloader success text tells the user to reflash the firmware", () => {
+  assert.match(translate("en-GB", "dfuSuccessBootloader"), /reflash the firmware/);
+  assert.match(translate("en-GB", "dfuSuccessBootloaderNoRadio"), /USB or SWD/);
+  assert.doesNotMatch(translate("en-GB", "dfuSuccessBootloaderNoRadio"), /listed as a target/);
+  assert.match(translate("en-GB", "verifyBootNoBeacon"), /no radio DFU/);
+  assert.match(translate("en-GB", "verifyBootUnconfirmed"), /another board or band/);
+  assert.match(translate("en-GB", "dfuUnverifiedBootloader"), /reflash the firmware/);
+});
+
+test("errorText explains the radio bootloader-only rejection", () => {
+  assert.match(translate("en-GB", "dfuErr8"), /_nosd/);
 });
 
 for (const forceBootloader of [false, true]) {
@@ -404,7 +503,7 @@ test("forced bootloader downgrade succeeds without a GFSK beacon and fails if on
     const ble = new FakeBle();
     discoveryAfterSelection(discovery)(ble);
     const run = new DfuSession(ble as unknown as GdfuBle, {
-      target, initData, appData, sdSize: 96, blSize: 96, forceBootloader: true,
+      target, initData, appData, sdSize: 96, blSize: 96, forceBootloader: true, expectBeacon: false,
       bootVerifyTimeoutMs: 50, onProgress: () => {},
     }).run();
     if (expectFailure) {

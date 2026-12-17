@@ -39,8 +39,9 @@ import {
   type NativeBleReadiness,
   type RadioConfig,
 } from "@/lib/bluetooth";
-import { bootloaderKeepsRadioDfu, DfuSession, type DfuProgress } from "@/lib/dfu";
-import type { FirmwareImage } from "@/lib/firmware";
+import { DfuSession, type DfuProgress } from "@/lib/dfu";
+import { bootloaderKeepsRadioDfu, checkCompatibility, forceFinish, sessionVerification } from "@/lib/compat";
+import { packageKind, type FirmwareImage } from "@/lib/firmware";
 import type { ProxyStorage } from "@/lib/proxyFiles";
 import { AppError, useT } from "@/lib/i18n";
 import { theme } from "@/theme";
@@ -244,10 +245,23 @@ export default function Home() {
       return;
     }
     const { sdSize, blSize } = image.manifest;
-    const forceBootloader = !bootloaderKeepsRadioDfu(image.appData, sdSize, blSize);
-    if (forceBootloader && !window.confirm(t("confirmBootloaderDowngrade"))) {
+    // Board/band check first: a mismatch is forced through the target's own marker check,
+    // which would otherwise NACK 15 at FINISH after the whole transfer.
+    const compat = checkCompatibility(image, selectedTarget);
+    if (compat.status === "mismatch") {
+      if (compat.reason === "bootloaderOnly") {
+        return; // already blocked by `incompatibility`
+      }
+      const key = compat.reason === "band" ? "confirmBandMismatch" : "confirmBoardMismatch";
+      if (!window.confirm(t(key, { expected: compat.expected, actual: compat.actual }))) {
+        return;
+      }
+    }
+    const downgrade = !bootloaderKeepsRadioDfu(image.appData, sdSize, blSize);
+    if (downgrade && !window.confirm(t("confirmBootloaderDowngrade"))) {
       return;
     }
+    const forceBootloader = forceFinish(image, compat);
     stopDiscovery();
     setSessionError(null);
     const session = new DfuSession(ble, {
@@ -257,12 +271,13 @@ export default function Home() {
       sdSize,
       blSize,
       forceBootloader,
+      ...sessionVerification(image),
       onProgress: (value) => {
         if (sessionRef.current !== session) {
           return;
         }
         setProgress(value);
-        if (value.phase === "success" || value.phase === "failed" || value.phase === "cancelled") {
+        if (value.phase === "success" || value.phase === "unverified" || value.phase === "failed" || value.phase === "cancelled") {
           sessionRef.current = null;
         }
       },
@@ -303,13 +318,18 @@ export default function Home() {
     if (radioConfig && !isTargetProfileCompatible(selectedTarget, radioConfig)) {
       return t("profileMismatch", { target: selectedTarget.profile, proxy: radioConfig.profile });
     }
+    // A bootloader without its SoftDevice is staged after the firmware for USB; over radio
+    // the target validates at bank 0 (2026.12.2/12.3 NACK 15 at FINISH, later builds NACK 8 at START).
+    if (image && packageKind(image.manifest) === "bootloader") {
+      return t("errBootloaderOnlyUsb");
+    }
     return null;
-  }, [radioConfig, selectedTarget, t]);
+  }, [image, radioConfig, selectedTarget, t]);
 
   // Warn before closing/reloading during an active update (web); the
   // Capacitor Android app keeps running in the background.
   const dfuActive = useMemo(
-    () => progress !== null && !["success", "failed", "cancelled"].includes(progress.phase),
+    () => progress !== null && !["success", "unverified", "failed", "cancelled"].includes(progress.phase),
     [progress],
   );
 
@@ -337,7 +357,7 @@ export default function Home() {
       connected &&
       selectedTarget !== null &&
       image !== null &&
-      (progress === null || ["success", "failed", "cancelled"].includes(progress.phase)) &&
+      (progress === null || ["success", "unverified", "failed", "cancelled"].includes(progress.phase)) &&
       incompatibility === null,
     [connected, selectedTarget, image, progress, incompatibility],
   );

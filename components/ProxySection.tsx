@@ -43,15 +43,9 @@ import {
   type ProxyVersionCaps,
   type RadioConfig,
 } from "@/lib/bluetooth";
-import type { GdfuBle } from "@/lib/bluetooth";
+import { PROFILE_LABEL, type GdfuBle } from "@/lib/bluetooth";
 import { getProxyStorageIfSupported, type ProxyStorage } from "@/lib/proxyFiles";
 import { useErrorText, useT } from "@/lib/i18n";
-
-const PROFILE_LABEL: Record<number, string> = {
-  1: "433 MHz",
-  2: "868 MHz",
-  3: "915 MHz",
-};
 
 const PROFILE_KEY = "gdfu.companionProfile.";
 const TX_POWER_KEY = "gdfu.companionTxPower.";

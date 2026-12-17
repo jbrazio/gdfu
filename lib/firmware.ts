@@ -359,16 +359,33 @@ export function isGdfuRepeaterAsset(name: string): boolean {
   return isRepeaterAsset(name) || /_bootloader-/i.test(name);
 }
 
-/** Bootloader-only `_nosd` packages keep the target's SoftDevice; releases before 2026.12.2-rc3 have none, so they fall back to every package. */
-export function preferNosd<T extends { name: string }>(assets: T[]): T[] {
-  const nosd = assets.filter((asset) => /_nosd\.zip$/i.test(asset.name));
-  return nosd.length > 0 ? nosd : assets;
+/** What a DFU package installs; decides the compatibility check and the post-update verification. */
+export type PackageKind = "application" | "bootloader" | "softdevice-bootloader" | "softdevice";
+
+export function packageKind(manifest: Pick<DfuManifest, "sdSize" | "blSize">): PackageKind {
+  if (manifest.sdSize === 0 && manifest.blSize === 0) {
+    return "application";
+  }
+  if (manifest.sdSize === 0) {
+    return "bootloader";
+  }
+  return manifest.blSize > 0 ? "softdevice-bootloader" : "softdevice";
+}
+
+/**
+ * Radio updates need the SoftDevice package (`_s140`): the target writes it at bank 0 and validates it there.
+ * Bootloader-only `_nosd` packages are USB-only (the bootloader stages them after the firmware and keeps it).
+ * Releases before 2026.12.2-rc3 ship neither suffix, so they fall back to every package.
+ */
+export function preferS140<T extends { name: string }>(assets: T[]): T[] {
+  const s140 = assets.filter((asset) => /_s140_[^/]*\.zip$/i.test(asset.name));
+  return s140.length > 0 ? s140 : assets;
 }
 
 /** Repositories served by the in-app firmware library: LusoFW first, then A-Z, Meshtastic last. */
 export const FIRMWARE_SOURCES = [
   { id: "lusofw", load: () => fetchReleases("Meshcore-Portugal/lusofw", isRepeaterAsset) },
-  { id: "gdfu", load: () => fetchReleases("jbrazio/gdfu-bootloader", isGdfuRepeaterAsset, preferNosd) },
+  { id: "gdfu", load: () => fetchReleases("jbrazio/gdfu-bootloader", isGdfuRepeaterAsset, preferS140) },
   { id: "meshcore", load: () => fetchReleases("meshcore-dev/MeshCore", isRepeaterAsset) },
   { id: "zephcore", load: () => fetchReleases("liquidraver/ZephCore", isRepeaterAsset) },
   { id: "meshtastic", load: fetchMeshtasticReleases },
