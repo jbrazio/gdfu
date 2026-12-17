@@ -217,7 +217,7 @@ export function DfuSection({
               label={
                 bootState === "pending" ? t("verifyBootPending")
                 : bootState === "ok" ? t(!bootloaderPackage ? "verifyBootOk" : radioBootloader ? "verifyBootBootloaderOk" : "verifyBootNoBeacon")
-                : bootState === "unknown" ? t("errForcedUnverified")
+                : bootState === "unknown" ? t("verifyBootUnconfirmed")
                 : t("verifyBootFailed", { reason: errorText(progress?.error ?? sessionError) })
               }
             />
@@ -229,7 +229,11 @@ export function DfuSection({
             {t(!bootloaderPackage ? "dfuSuccess" : radioBootloader ? "dfuSuccessBootloader" : "dfuSuccessBootloaderNoRadio")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
           </Alert>
         )}
-        {phase === "unverified" && <Alert severity="warning">{t("errForcedUnverified")}</Alert>}
+        {phase === "unverified" && (
+          <Alert severity="warning">
+            {t("dfuUnverifiedBootloader")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
+          </Alert>
+        )}
         {phase === "cancelled" && <Alert severity="info">{t("dfuCancelled")}</Alert>}
         {(progress?.error ?? sessionError) != null && !progress?.validated && (
           <Alert severity="error">{errorText(progress?.error ?? sessionError)}</Alert>

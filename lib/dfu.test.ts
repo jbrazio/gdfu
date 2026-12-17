@@ -277,7 +277,11 @@ test("bootloader update fails the reboot check when another board's bootloader a
     target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, expectedBoard: 1,
     bootVerifyTimeoutMs: 150, onProgress: (value) => phases.push(value),
   }).run();
-  await assert.rejects(run, (error: unknown) => (error as { key?: string }).key === "errBootloaderBoardMismatch");
+  await assert.rejects(run, (error: unknown) => {
+    const failure = error as { key?: string; params?: Record<string, unknown> };
+    return failure.key === "errBootloaderBoardMismatch"
+      && failure.params?.expected === "Heltec T114" && failure.params?.actual === "SenseCAP Solar P1";
+  });
   assert.equal(phases.at(-1)?.phase, "failed");
   assert.equal(phases.at(-1)?.validated, true);
 });
@@ -474,6 +478,8 @@ test("bootloader success text tells the user to reflash the firmware", () => {
   assert.match(translate("en-GB", "dfuSuccessBootloaderNoRadio"), /USB or SWD/);
   assert.doesNotMatch(translate("en-GB", "dfuSuccessBootloaderNoRadio"), /listed as a target/);
   assert.match(translate("en-GB", "verifyBootNoBeacon"), /no radio DFU/);
+  assert.match(translate("en-GB", "verifyBootUnconfirmed"), /another board or band/);
+  assert.match(translate("en-GB", "dfuUnverifiedBootloader"), /reflash the firmware/);
 });
 
 test("errorText explains the radio bootloader-only rejection", () => {

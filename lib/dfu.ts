@@ -17,6 +17,7 @@
 
 import { AppError, type Message, type MessageKey } from "@/lib/i18n";
 import {
+  BOARD_NAMES,
   GDFU_CHAR_UUIDS,
   GdfuBle,
   ProxyState,
@@ -428,7 +429,10 @@ export class DfuSession {
           if (beacon && expectBeacon) {
             const expectedBoard = this.options.expectedBoard ?? 0;
             if (expectedBoard !== 0 && beacon.board !== 0 && beacon.board !== expectedBoard) {
-              throw new DfuFailure("errBootloaderBoardMismatch", { expected: expectedBoard, actual: beacon.board });
+              throw new DfuFailure("errBootloaderBoardMismatch", {
+                expected: BOARD_NAMES[expectedBoard] ?? String(expectedBoard),
+                actual: BOARD_NAMES[beacon.board] ?? String(beacon.board),
+              });
             }
             bootloaderBack = true;
             continue;

@@ -67,6 +67,7 @@ const enGB = {
   dfuSuccess: "Firmware flashed and verified. The target has rebooted into the new application.",
   dfuSuccessBootloader: "Bootloader installed and verified. This update erased the firmware, so you must now reflash the firmware. The target stays in bootloader mode and is listed as a target again.",
   dfuSuccessBootloaderNoRadio: "Bootloader installed; the image passed validation on the target. This bootloader has no radio DFU, so the target cannot be verified or updated over radio again. Reflash the firmware over USB or SWD.",
+  dfuUnverifiedBootloader: "Bootloader installed; the image passed validation on the target, but the app could not confirm its reboot over radio. This update erased the firmware, so you must now reflash the firmware over USB or SWD.",
   // firmware
   firmwareTitle: "Firmware",
   firmwareHelp: "Download or import a firmware ZIP.",
@@ -227,7 +228,7 @@ const enGB = {
   errBootFallback: "target fell back into its bootloader: the new image did not start",
   errBootloaderNotBack: "bootloader update not confirmed: the target did not come back in its new bootloader",
   errBootloaderBoardMismatch: "the target came back with board {actual} instead of {expected}: the wrong bootloader is running",
-  errForcedUnverified: "the target accepted the forced update, but the app could not confirm its reboot over radio. Check the device over USB or SWD",
+  verifyBootUnconfirmed: "No beacon heard. A forced bootloader may announce itself on another board or band",
   verifyFlashOk: "Image written and validated on the target",
   verifyBootOk: "Target rebooted into the new firmware",
   verifyBootBootloaderOk: "Target is running the new bootloader",

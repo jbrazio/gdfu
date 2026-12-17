@@ -17,3 +17,6 @@ assert.match(page, /\.\.\.sessionVerification\(image\)/);
 const dfuSection = readFileSync("components/DfuSection.tsx", "utf8");
 assert.match(dfuSection, /dfuSuccessBootloaderNoRadio/);
 assert.match(dfuSection, /verifyBootNoBeacon/);
+assert.match(dfuSection, /verifyBootUnconfirmed/);
+assert.match(dfuSection, /dfuUnverifiedBootloader/);
+assert.doesNotMatch(dfuSection, /errForcedUnverified/);

@@ -97,7 +97,7 @@ export function checkCompatibility(image: FirmwareImage, target: DiscoveredTarge
     if (marker.profile !== target.profile) {
       return { status: "mismatch", reason: "band", expected: bandName(marker.profile), actual: bandName(target.profile) };
     }
-    return { status: "match" };
+    return target.board === 0 ? { status: "unknown" } : { status: "match" };
   }
   const boards = firmwareBoards(image.name);
   if (target.board === 0 || boards.length === 0) {
@@ -107,6 +107,19 @@ export function checkCompatibility(image: FirmwareImage, target: DiscoveredTarge
     return { status: "match" };
   }
   return { status: "mismatch", reason: "board", expected: boardName(boards[0]), actual: boardName(target.board) };
+}
+
+/**
+ * Whether FINISH must carry the force flag. The flag only matters to the target's own bootloader marker
+ * check, so it is set for a bootloader package the user pushed past a board/band mismatch or one with no
+ * radio DFU (downgrade). A firmware board mismatch is forced in the app alone; the target never checks it.
+ */
+export function forceFinish(image: FirmwareImage, compat: Compatibility): boolean {
+  const { sdSize, blSize } = image.manifest;
+  if (blSize === 0) {
+    return false;
+  }
+  return compat.status === "mismatch" || !bootloaderKeepsRadioDfu(image.appData, sdSize, blSize);
 }
 
 /**
