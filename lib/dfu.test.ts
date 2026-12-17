@@ -376,6 +376,10 @@ test("errorText covers the incompatible-bootloader NACK", () => {
   assert.match(translate("en-GB", "dfuErr15"), /GFSK/);
 });
 
+test("errorText explains the radio bootloader-only rejection", () => {
+  assert.match(translate("en-GB", "dfuErr8"), /_nosd/);
+});
+
 for (const forceBootloader of [false, true]) {
   test(`FINISH_DFU carries the force flag only when forced (${forceBootloader})`, async () => {
     const ble = new FakeBle();

@@ -166,7 +166,7 @@ export const ptPT: Record<MessageKey, string> = {
   dfuErr5: "trama malformada ou CRC incorreto",
   dfuErr6: "sequência ou offset incorretos",
   dfuErr7: "limite de tentativas esgotado ou tempo limite excedido",
-  dfuErr8: "metadados/placa/intervalo da imagem inválidos",
+  dfuErr8: "metadados, placa ou intervalo da imagem inválidos; por rádio envie um package de aplicação ou um package SoftDevice _s140, os packages apenas com bootloader (_nosd) são só para USB",
   dfuErr9: "hash/CRC da imagem inválido",
   dfuErr10: "metadados da imagem ou placa incompatíveis",
   dfuErr11: "falha de flash",

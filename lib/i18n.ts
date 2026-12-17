@@ -188,7 +188,7 @@ const enGB = {
   dfuErr5: "malformed frame or CRC mismatch",
   dfuErr6: "sequence or offset mismatch",
   dfuErr7: "retry budget exhausted or timeout",
-  dfuErr8: "image metadata/board/range invalid",
+  dfuErr8: "image metadata, board or range invalid; over radio send an application package or an _s140 SoftDevice package, bootloader-only (_nosd) packages are USB only",
   dfuErr9: "image hash/CRC invalid",
   dfuErr10: "image metadata or board mismatch",
   dfuErr11: "flash failure",

@@ -166,7 +166,7 @@ export const de: Record<MessageKey, string> = {
   dfuErr5: "fehlerhafter Frame oder CRC-Abweichung",
   dfuErr6: "Sequenz- oder Offset-Abweichung",
   dfuErr7: "Wiederholungslimit erschöpft oder Zeitüberschreitung",
-  dfuErr8: "Image-Metadaten/Board/Bereich ungültig",
+  dfuErr8: "Image-Metadaten, Board oder Bereich ungültig; über Funk ein Anwendungspaket oder ein _s140-SoftDevice-Paket senden, reine Bootloader-Pakete (_nosd) sind nur für USB",
   dfuErr9: "Image-Hash/CRC ungültig",
   dfuErr10: "Image-Metadaten oder Board stimmen nicht überein",
   dfuErr11: "Flash-Fehler",

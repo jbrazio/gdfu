@@ -166,7 +166,7 @@ export const fr: Record<MessageKey, string> = {
   dfuErr5: "trame mal formée ou CRC incorrect",
   dfuErr6: "séquence ou offset incorrect",
   dfuErr7: "nombre de tentatives épuisé ou délai dépassé",
-  dfuErr8: "métadonnées/carte/plage de l'image non valides",
+  dfuErr8: "métadonnées, carte ou plage de l'image non valides ; par radio, envoyez un package application ou un package SoftDevice _s140, les packages bootloader seul (_nosd) sont réservés à l'USB",
   dfuErr9: "hash/CRC de l'image non valide",
   dfuErr10: "métadonnées de l'image ou carte incompatibles",
   dfuErr11: "échec du flash",

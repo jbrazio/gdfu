@@ -166,7 +166,7 @@ export const es: Record<MessageKey, string> = {
   dfuErr5: "trama mal formada o CRC incorrecto",
   dfuErr6: "secuencia u offset incorrectos",
   dfuErr7: "límite de reintentos agotado o tiempo de espera agotado",
-  dfuErr8: "metadatos/placa/rango de la imagen no válidos",
+  dfuErr8: "metadatos, placa o rango de la imagen no válidos; por radio envíe un paquete de aplicación o un paquete SoftDevice _s140, los paquetes solo de bootloader (_nosd) son únicamente para USB",
   dfuErr9: "hash/CRC de la imagen no válido",
   dfuErr10: "metadatos de la imagen o placa incompatibles",
   dfuErr11: "fallo de flash",
