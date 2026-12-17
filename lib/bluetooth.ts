@@ -295,6 +295,11 @@ export function signalStrength(rssi: number): "weak" | "medium" | "strong" {
   return rssi >= -75 ? "strong" : rssi >= -90 ? "medium" : "weak";
 }
 
+/** Filled bars (1–4) for the signal icon; "strong" spans 3 bars, and 4 at -60 dBm or better. */
+export function signalBars(rssi: number): 1 | 2 | 3 | 4 {
+  return rssi >= -60 ? 4 : rssi >= -75 ? 3 : rssi >= -90 ? 2 : 1;
+}
+
 export function normalizeRssi(value: string | number): number | null {
   const rssi = Number(value);
   return Number.isFinite(rssi) ? rssi : null;

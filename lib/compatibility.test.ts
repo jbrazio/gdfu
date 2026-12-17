@@ -3,6 +3,7 @@ import {
   normalizeRssi,
   normalizeDiscoveredProxy,
   signalStrength,
+  signalBars,
   shouldStopDiscovery,
   selectBleTransport,
   nativeBleReadiness,
@@ -82,6 +83,11 @@ export function runCompatibilityTests(): void {
   assert.equal(signalStrength(-91), "weak", "RSSI below -90 dBm must be weak");
   assert.equal(signalStrength(-90), "medium", "RSSI at -90 dBm must be medium");
   assert.equal(signalStrength(-75), "strong", "RSSI at -75 dBm must be strong");
+  assert.equal(signalBars(-91), 1, "weak RSSI must show one bar");
+  assert.equal(signalBars(-90), 2, "medium RSSI must show two bars");
+  assert.equal(signalBars(-75), 3, "strong RSSI must show three bars");
+  assert.equal(signalBars(-61), 3, "RSSI below -60 dBm must not fill the indicator");
+  assert.equal(signalBars(-60), 4, "RSSI at -60 dBm must fill all four bars");
   assert.equal(shouldStopDiscovery(4_999), false, "target discovery must keep running before five seconds");
   assert.equal(shouldStopDiscovery(5_000), true, "target discovery must stop after five seconds");
   assert.equal(isTargetProfileCompatible(target, radio), true, "matching profiles must be allowed");
