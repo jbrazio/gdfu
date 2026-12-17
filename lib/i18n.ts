@@ -66,6 +66,7 @@ const enGB = {
   dfuCancelled: "Update cancelled. The device keeps its current firmware.",
   dfuSuccess: "Firmware flashed and verified. The target has rebooted into the new application.",
   dfuSuccessBootloader: "Bootloader installed and verified. This update erased the firmware, so you must now reflash the firmware. The target stays in bootloader mode and is listed as a target again.",
+  dfuSuccessBootloaderNoRadio: "Bootloader installed; the image passed validation on the target. This bootloader has no radio DFU, so the target cannot be verified or updated over radio again. Reflash the firmware over USB or SWD.",
   // firmware
   firmwareTitle: "Firmware",
   firmwareHelp: "Download or import a firmware ZIP.",
@@ -230,6 +231,7 @@ const enGB = {
   verifyFlashOk: "Image written and validated on the target",
   verifyBootOk: "Target rebooted into the new firmware",
   verifyBootBootloaderOk: "Target is running the new bootloader",
+  verifyBootNoBeacon: "No beacon returned, as expected for a bootloader with no radio DFU",
   verifyBootPending: "Waiting for the target to reboot…",
   verifyBootFailed: "Target did not come back as expected: {reason}",
   errZipDuplicate: "duplicate zip entry {name}",

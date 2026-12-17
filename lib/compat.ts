@@ -108,3 +108,20 @@ export function checkCompatibility(image: FirmwareImage, target: DiscoveredTarge
   }
   return { status: "mismatch", reason: "board", expected: boardName(boards[0]), actual: boardName(target.board) };
 }
+
+/**
+ * Second-confirmation options for DfuSession. Firmware and non-GDFU bootloaders must not beacon after
+ * the reboot; a GDFU bootloader (or a SoftDevice-only package, which keeps the installed GDFU bootloader)
+ * must beacon again, with the board the new bootloader was built for when the package says which.
+ */
+export function sessionVerification(image: FirmwareImage): { expectBeacon: boolean; expectedBoard: number } {
+  const kind = packageKind(image.manifest);
+  if (kind === "application") {
+    return { expectBeacon: false, expectedBoard: 0 };
+  }
+  if (kind === "softdevice") {
+    return { expectBeacon: true, expectedBoard: 0 };
+  }
+  const marker = readBootloaderMarker(image.appData, image.manifest.sdSize, image.manifest.blSize);
+  return { expectBeacon: marker !== null, expectedBoard: marker?.board ?? 0 };
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { DiscoveredTarget } from "./bluetooth";
-import { bootloaderKeepsRadioDfu, checkCompatibility, firmwareBoards, readBootloaderMarker } from "./compat";
+import { bootloaderKeepsRadioDfu, checkCompatibility, firmwareBoards, readBootloaderMarker, sessionVerification } from "./compat";
 import type { DfuManifest, FirmwareImage } from "./firmware";
 
 // Firmware packages carry no board metadata; the file name is all there is.
@@ -89,3 +89,10 @@ assert.deepEqual(checkCompatibility(image("gat562_30s-repeater-e6da09f.zip", 0, 
 assert.deepEqual(checkCompatibility(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0), target(0)), { status: "unknown" });
 
 console.log("compat tests passed");
+
+// Session verification options derived from the package (what page.tsx hands to DfuSession).
+assert.deepEqual(sessionVerification(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0)), { expectBeacon: false, expectedBoard: 0 }, "firmware must boot, not beacon");
+assert.deepEqual(sessionVerification(image("heltec_t114_repeater-2026.12.3_433_s140_7.3.0.zip", 32, 32, "GDFU-RF:b1:p1")), { expectBeacon: true, expectedBoard: 1 }, "GDFU bootloader beacons again with its board");
+assert.deepEqual(sessionVerification(image("otafix_s140.zip", 32, 32)), { expectBeacon: false, expectedBoard: 0 }, "non-GDFU bootloader never beacons");
+assert.deepEqual(sessionVerification(image("s140_only.zip", 64, 0)), { expectBeacon: true, expectedBoard: 0 }, "SoftDevice-only keeps the GDFU bootloader, which beacons");
+console.log("sessionVerification tests passed");

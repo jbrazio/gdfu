@@ -182,8 +182,11 @@ export class DfuSession {
   /** Set once the target ACKs FINISH; every later snapshot (success or failure) carries it. */
   private validated = false;
 
+  /** Stop the transfer. Ignored once the target has validated the image: there is nothing left to undo. */
   cancel(): void {
-    this.cancelled = true;
+    if (!this.validated) {
+      this.cancelled = true;
+    }
   }
 
   private progress(

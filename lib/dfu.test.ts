@@ -308,6 +308,25 @@ test("a FINISH NACK fails the flash validation check before any reboot check", a
   assert.ok(!phases.some((value) => value.phase === "verifying"));
 });
 
+test("cancel after FINISH is acknowledged does not abort the reboot check", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  const phases: DfuProgress[] = [];
+  const session = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, bootVerifyTimeoutMs: 100,
+    onProgress: (value) => {
+      phases.push(value);
+      if (value.phase === "verifying") {
+        session.cancel(); // the image is already validated in flash: nothing left to cancel
+      }
+    },
+  });
+  await session.run();
+  assert.equal(phases.at(-1)?.phase, "success");
+  const commands = ble.writes.filter((write) => write.uuid === GDFU_CHAR_UUIDS.command).map((write) => write.bytes[0]);
+  assert.equal(commands.lastIndexOf(3) < commands.indexOf(5), true, "no ABORT after FINISH (the first ABORT is the pre-session reset)");
+});
+
 test("encodeStartPayload sets SoftDevice/bootloader mode and sizes", () => {
   const view = new DataView(encodeStartPayload(0, 151016, 39000));
   assert.equal(view.getUint8(0), 0x03);
@@ -452,6 +471,9 @@ test("errorText covers the incompatible-bootloader NACK", () => {
 
 test("bootloader success text tells the user to reflash the firmware", () => {
   assert.match(translate("en-GB", "dfuSuccessBootloader"), /reflash the firmware/);
+  assert.match(translate("en-GB", "dfuSuccessBootloaderNoRadio"), /USB or SWD/);
+  assert.doesNotMatch(translate("en-GB", "dfuSuccessBootloaderNoRadio"), /listed as a target/);
+  assert.match(translate("en-GB", "verifyBootNoBeacon"), /no radio DFU/);
 });
 
 test("errorText explains the radio bootloader-only rejection", () => {

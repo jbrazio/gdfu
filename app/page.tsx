@@ -40,7 +40,7 @@ import {
   type RadioConfig,
 } from "@/lib/bluetooth";
 import { DfuSession, type DfuProgress } from "@/lib/dfu";
-import { bootloaderKeepsRadioDfu, checkCompatibility } from "@/lib/compat";
+import { bootloaderKeepsRadioDfu, checkCompatibility, sessionVerification } from "@/lib/compat";
 import { packageKind, type FirmwareImage } from "@/lib/firmware";
 import type { ProxyStorage } from "@/lib/proxyFiles";
 import { AppError, useT } from "@/lib/i18n";
@@ -271,6 +271,7 @@ export default function Home() {
       sdSize,
       blSize,
       forceBootloader,
+      ...sessionVerification(image),
       onProgress: (value) => {
         if (sessionRef.current !== session) {
           return;

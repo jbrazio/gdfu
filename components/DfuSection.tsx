@@ -20,6 +20,7 @@ import { CardTitle } from "@/components/CardTitle";
 import { formatSize } from "@/components/StorageManager";
 import type { DiscoveredTarget } from "@/lib/bluetooth";
 import type { DfuProgress } from "@/lib/dfu";
+import { sessionVerification } from "@/lib/compat";
 import { packageKind, splitFirmwareName, type FirmwareImage } from "@/lib/firmware";
 import { useErrorText, useT, type MessageKey } from "@/lib/i18n";
 
@@ -145,6 +146,8 @@ export function DfuSection({
   const finished = phase === "success" || phase === "unverified" || phase === "failed" || phase === "cancelled";
   const validating = phase === "finishing" || phase === "verifying";
   const bootloaderPackage = image !== null && packageKind(image.manifest) !== "application";
+  // A GDFU bootloader beacons again after the update; OTAFIX or stock BLE never does.
+  const radioBootloader = image !== null && sessionVerification(image).expectBeacon;
   // Second confirmation, shown once the first (FINISH ACK) is in.
   const bootState =
     phase === "verifying" ? "pending"
@@ -213,7 +216,7 @@ export function DfuSection({
               state={bootState}
               label={
                 bootState === "pending" ? t("verifyBootPending")
-                : bootState === "ok" ? t(bootloaderPackage ? "verifyBootBootloaderOk" : "verifyBootOk")
+                : bootState === "ok" ? t(!bootloaderPackage ? "verifyBootOk" : radioBootloader ? "verifyBootBootloaderOk" : "verifyBootNoBeacon")
                 : bootState === "unknown" ? t("errForcedUnverified")
                 : t("verifyBootFailed", { reason: errorText(progress?.error ?? sessionError) })
               }
@@ -223,7 +226,7 @@ export function DfuSection({
         {active && <Alert severity="info" icon={false}>{t("keepNear")}</Alert>}
         {phase === "success" && (
           <Alert severity="success">
-            {t(bootloaderPackage ? "dfuSuccessBootloader" : "dfuSuccess")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
+            {t(!bootloaderPackage ? "dfuSuccess" : radioBootloader ? "dfuSuccessBootloader" : "dfuSuccessBootloaderNoRadio")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
           </Alert>
         )}
         {phase === "unverified" && <Alert severity="warning">{t("errForcedUnverified")}</Alert>}
@@ -233,7 +236,7 @@ export function DfuSection({
         )}
 
         {active ? (
-          <Button variant="outlined" color="error" size="large" fullWidth startIcon={<CloseIcon />} onClick={onCancel}>
+          <Button variant="outlined" color="error" size="large" fullWidth startIcon={<CloseIcon />} onClick={onCancel} disabled={progress?.validated === true}>
             {t("cancelUpdate")}
           </Button>
         ) : phase === "success" || phase === "unverified" ? (
