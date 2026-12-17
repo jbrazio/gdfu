@@ -3,7 +3,8 @@
 import SignalCellular1BarIcon from "@mui/icons-material/SignalCellular1Bar";
 import SignalCellular2BarIcon from "@mui/icons-material/SignalCellular2Bar";
 import SignalCellular3BarIcon from "@mui/icons-material/SignalCellular3Bar";
-import { signalStrength } from "@/lib/bluetooth";
+import SignalCellular4BarIcon from "@mui/icons-material/SignalCellular4Bar";
+import { signalBars, signalStrength } from "@/lib/bluetooth";
 import { useT } from "@/lib/i18n";
 
 const LABEL = { weak: "signalWeak", medium: "signalMedium", strong: "signalStrong" } as const;
@@ -14,17 +15,18 @@ const COLORS = {
   medium: ["#9a4a00", "#ffb74d"],
   weak: ["#a61f1f", "#ff6b6b"],
 } as const;
+const ICONS = {
+  1: SignalCellular1BarIcon,
+  2: SignalCellular2BarIcon,
+  3: SignalCellular3BarIcon,
+  4: SignalCellular4BarIcon,
+} as const;
 
 /** `onDark`: always use the dark-surface colours (the header bar is dark in both schemes). */
 export function SignalStrength({ rssi, onDark = false }: { rssi: number; onDark?: boolean }): React.ReactElement {
   const t = useT();
   const strength = signalStrength(rssi);
-  const Icon =
-    strength === "strong"
-      ? SignalCellular3BarIcon
-      : strength === "medium"
-        ? SignalCellular2BarIcon
-        : SignalCellular1BarIcon;
+  const Icon = ICONS[signalBars(rssi)];
   const [light, dark] = COLORS[strength];
   return (
     <Icon aria-label={t(LABEL[strength])} sx={{ color: onDark ? dark : light, "@media (prefers-color-scheme: dark)": { color: dark } }} />
