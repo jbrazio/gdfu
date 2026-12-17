@@ -207,6 +207,7 @@ export const zhHans: Record<MessageKey, string> = {
   errManifestJson: "manifest.json 不是有效的 JSON",
   errManifestInit: "manifest.json 缺少应用程序的 init packet 数据",
   errCrcMismatch: "镜像 CRC16 不匹配：manifest 为 {expected}，计算值为 {actual}",
+  errBootloaderOnlyUsb: "此仅含 bootloader 的 package（_nosd）只能通过 USB serial DFU 刷写，刷写时保留 firmware。通过无线更新时，请使用适用于此开发板和频段的 _s140 package；它会擦除 firmware。",
   errDeviceType: "不支持的设备类型 {value}（支持：{supported}）",
   errDeviceRevision: "不支持的设备版本 {value}（支持：{supported}）",
   errFirmwareEmpty: "固件映像（.bin）为空",

@@ -40,7 +40,7 @@ import {
   type RadioConfig,
 } from "@/lib/bluetooth";
 import { bootloaderKeepsRadioDfu, DfuSession, type DfuProgress } from "@/lib/dfu";
-import type { FirmwareImage } from "@/lib/firmware";
+import { packageKind, type FirmwareImage } from "@/lib/firmware";
 import type { ProxyStorage } from "@/lib/proxyFiles";
 import { AppError, useT } from "@/lib/i18n";
 import { theme } from "@/theme";
@@ -303,8 +303,13 @@ export default function Home() {
     if (radioConfig && !isTargetProfileCompatible(selectedTarget, radioConfig)) {
       return t("profileMismatch", { target: selectedTarget.profile, proxy: radioConfig.profile });
     }
+    // A bootloader without its SoftDevice is staged after the firmware for USB; over radio
+    // the target validates at bank 0 (2026.12.2/12.3 NACK 15 at FINISH, later builds NACK 8 at START).
+    if (image && packageKind(image.manifest) === "bootloader") {
+      return t("errBootloaderOnlyUsb");
+    }
     return null;
-  }, [radioConfig, selectedTarget, t]);
+  }, [image, radioConfig, selectedTarget, t]);
 
   // Warn before closing/reloading during an active update (web); the
   // Capacitor Android app keeps running in the background.

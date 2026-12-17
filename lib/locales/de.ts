@@ -207,6 +207,7 @@ export const de: Record<MessageKey, string> = {
   errManifestJson: "manifest.json ist kein gültiges JSON",
   errManifestInit: "manifest.json enthält keine Init-Packet-Daten der Anwendung",
   errCrcMismatch: "Image-CRC16 stimmt nicht überein: manifest {expected}, berechnet {actual}",
+  errBootloaderOnlyUsb: "Dieses reine Bootloader-Paket (_nosd) kann nur über USB serial DFU geflasht werden; dort bleibt die Firmware erhalten. Verwenden Sie über Funk das _s140-Paket für dieses Board und Band; es löscht die Firmware.",
   errDeviceType: "nicht unterstützter Gerätetyp {value} (unterstützt: {supported})",
   errDeviceRevision: "nicht unterstützte Geräterevision {value} (unterstützt: {supported})",
   errFirmwareEmpty: "das Firmware-Image (.bin) ist leer",

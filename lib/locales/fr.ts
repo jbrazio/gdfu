@@ -207,6 +207,7 @@ export const fr: Record<MessageKey, string> = {
   errManifestJson: "manifest.json n'est pas un JSON valide",
   errManifestInit: "manifest.json ne contient pas les données de l'init packet de l'application",
   errCrcMismatch: "CRC16 de l'image incohérent : manifest {expected}, calculé {actual}",
+  errBootloaderOnlyUsb: "Ce package bootloader seul (_nosd) ne peut être flashé que par USB serial DFU, où il conserve le firmware. Par radio, utilisez le package _s140 pour cette carte et cette bande ; il efface le firmware.",
   errDeviceType: "type d'appareil {value} non pris en charge (pris en charge : {supported})",
   errDeviceRevision: "révision d'appareil {value} non prise en charge (prises en charge : {supported})",
   errFirmwareEmpty: "l'image du firmware (.bin) est vide",

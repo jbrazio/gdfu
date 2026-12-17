@@ -19,7 +19,10 @@ import {
   getStableRelease,
   isRepeaterAsset,
   isGdfuRepeaterAsset,
-  preferNosd,
+  preferS140,
+  packageKind,
+  FIRMWARE_SOURCES,
+  type DfuManifest,
 } from "./firmware";
 
 assert.ok(isRepeaterAsset("RAK_4631_repeater-2026.9.2-lusofw-6ad664c.zip"));
@@ -32,8 +35,15 @@ assert.ok(isGdfuRepeaterAsset("heltec_t114_repeater-2026.12.3_433_s140_6.1.1.zip
 {
   const nosd = { name: "heltec_t114_repeater-2026.12.3_433_nosd.zip" };
   const s140 = { name: "heltec_t114_repeater-2026.12.3_433_s140_6.1.1.zip" };
-  assert.deepEqual(preferNosd([nosd, s140]), [nosd]);
-  assert.deepEqual(preferNosd([s140]), [s140], "no _nosd: keep everything");
+  const old = { name: "heltec_t114_repeater-2026.12.1_868.zip" };
+  assert.deepEqual(preferS140([nosd, s140]), [s140], "radio needs the SoftDevice package");
+  assert.deepEqual(preferS140([old]), [old], "releases without _s140 keep every package");
+  assert.ok(FIRMWARE_SOURCES.find((source) => source.id === "gdfu")!.load.toString().includes("preferS140"));
+  const manifest: DfuManifest = { dfuVersion: 0.5, deviceType: 82, deviceRevision: 52840, applicationVersion: 0, softdeviceReq: [], firmwareCrc16: null, sdSize: 0, blSize: 0 };
+  assert.equal(packageKind(manifest), "application");
+  assert.equal(packageKind({ ...manifest, blSize: 40000 }), "bootloader");
+  assert.equal(packageKind({ ...manifest, sdSize: 150000, blSize: 40000 }), "softdevice-bootloader");
+  assert.equal(packageKind({ ...manifest, sdSize: 150000 }), "softdevice");
 }
 assert.ok(!isGdfuRepeaterAsset("proxy-heltec_t114-2026.12.2_nosd.zip"));
 assert.ok(!isGdfuRepeaterAsset("heltec_t114_companion-2026.12.3_nosd.zip"));

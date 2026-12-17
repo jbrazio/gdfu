@@ -207,6 +207,7 @@ export const ptBR: Record<MessageKey, string> = {
   errManifestJson: "manifest.json não é um JSON válido",
   errManifestInit: "manifest.json não contém os dados do init packet da aplicação",
   errCrcMismatch: "CRC16 da imagem não confere: manifest {expected}, calculado {actual}",
+  errBootloaderOnlyUsb: "Este pacote somente com bootloader (_nosd) só pode ser gravado por USB serial DFU, onde mantém o firmware. Por rádio, use o pacote _s140 para esta placa e banda; ele apaga o firmware.",
   errDeviceType: "tipo de dispositivo {value} não suportado (suportados: {supported})",
   errDeviceRevision: "revisão de dispositivo {value} não suportada (suportadas: {supported})",
   errFirmwareEmpty: "a imagem de firmware (.bin) está vazia",

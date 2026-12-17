@@ -207,6 +207,7 @@ export const ko: Record<MessageKey, string> = {
   errManifestJson: "manifest.json이 유효한 JSON이 아닙니다",
   errManifestInit: "manifest.json에 애플리케이션 init packet 데이터가 없습니다",
   errCrcMismatch: "이미지 CRC16 불일치: manifest {expected}, 계산값 {actual}",
+  errBootloaderOnlyUsb: "이 bootloader 전용 package(_nosd)는 USB serial DFU로만 flash할 수 있으며, 이 경우 firmware가 유지됩니다. 무선으로는 이 보드와 대역용 _s140 package를 사용하십시오. 이 package는 firmware를 지웁니다.",
   errDeviceType: "지원되지 않는 기기 유형 {value}(지원: {supported})",
   errDeviceRevision: "지원되지 않는 기기 리비전 {value}(지원: {supported})",
   errFirmwareEmpty: "펌웨어 이미지(.bin)가 비어 있습니다",

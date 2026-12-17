@@ -229,6 +229,7 @@ const enGB = {
   errManifestJson: "manifest.json is not valid JSON",
   errManifestInit: "manifest.json lacks application init packet data",
   errCrcMismatch: "image CRC16 mismatch: manifest {expected}, computed {actual}",
+  errBootloaderOnlyUsb: "This bootloader-only package (_nosd) can only be flashed over USB serial DFU, where it keeps the firmware. Over radio, use the _s140 package for this board and band; it erases the firmware.",
   errDeviceType: "unsupported device type {value} (supported: {supported})",
   errDeviceRevision: "unsupported device revision {value} (supported: {supported})",
   errFirmwareEmpty: "the firmware image (.bin) is empty",
