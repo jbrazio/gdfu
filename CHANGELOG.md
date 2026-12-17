@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Changed
 
+- The About dialog has a new look: brand-coloured header, credits as name tags, and an updated special thanks list.
 - The bootloader help now explains the radio path (_s140, firmware erased) and the USB path (_nosd.zip, firmware kept), and the code 15 message no longer refers to a confirmation the app does not offer.
 - After a bootloader update over radio the app tells you the firmware was erased and must be reflashed.
 - The update result now shows two checks: the image validated on the target, and the target rebooted into it (for a bootloader, with the bootloader for the right board, named in the message). A forced bootloader update that cannot be confirmed over radio is reported as such, with a reminder that the firmware was erased, instead of as a failure.
