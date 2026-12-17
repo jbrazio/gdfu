@@ -58,7 +58,7 @@ platform :android do
 end
 
 platform :ios do
-  # Build and sign with the match certificate. No upload. build.yml uploads only after both platforms have built.
+  # Build and sign with the match certificate. No upload. build.yml verifies the IPA first, then runs `upload`.
   lane :build do |o|
     asc_key
     setup_ci
@@ -76,11 +76,24 @@ platform :ios do
               output_directory: o.fetch(:output), output_name: "gdfu_ios-#{o.fetch(:name)}.ipa")
   end
 
-  # Send a CI-built IPA to TestFlight internal + external testers.
+  # Upload the CI-built IPA to App Store Connect and return as soon as Transporter is done. Needs macOS.
+  # Waiting for Apple to process the build happens in `beta`, on a Linux runner, because a macOS minute costs ten.
+  lane :upload do |o|
+    asc_key
+    upload_to_testflight(ipa: o.fetch(:ipa), skip_waiting_for_build_processing: true)
+  end
+
+  # Wait for an uploaded build to finish processing, then send it to the internal and external testers with its
+  # notes. API only, runs on Linux. Uploads nothing, so rerunning the job after a timeout picks the build up
+  # where Apple left it. Processing takes 2 to 15 minutes; the 50-minute limit fails it before the job's own.
   lane :beta do |o|
     asc_key
     # ponytail: TestFlight notes in en-GB only; add locales once the TestFlight listing has them.
-    upload_to_testflight(ipa: o.fetch(:ipa), groups: [TESTFLIGHT_GROUP], distribute_external: true, notify_external_testers: true,
+    # No IPA here, so pilot cannot infer the platform and would prompt for it.
+    upload_to_testflight(distribute_only: true, app_platform: "ios",
+                         app_version: o.fetch(:name), build_number: o.fetch(:code).to_s,
+                         wait_processing_timeout_duration: 50 * 60,
+                         groups: [TESTFLIGHT_GROUP], distribute_external: true, notify_external_testers: true,
                          localized_build_info: { "en-GB" => { whats_new: store_notes(o).fetch("en-GB") } })
   end
 
