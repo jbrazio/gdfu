@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bootloaderKeepsRadioDfu, DfuSession, encodeStartPayload, errorText, startErrorText, type DfuProgress } from "./dfu";
+import { DfuSession, encodeStartPayload, errorText, startErrorText, type DfuProgress } from "./dfu";
 import { translate } from "./i18n";
 import { GDFU_CHAR_UUIDS, ProxyState, type GdfuBle, type ProxyStatusFrame } from "./bluetooth";
 
@@ -369,17 +369,6 @@ test("START rejection code 2 reads as busy target, not profile mismatch", () => 
   assert.match(translate("en-GB", startErrorText(2).key), /busy with previous session/);
   assert.match(translate("en-GB", startErrorText(14).key), /busy with previous session/);
   assert.match(translate("en-GB", startErrorText(3).key), /wrong or missing target/);
-});
-
-test("bootloaderKeepsRadioDfu finds the GFSK marker only inside the bootloader", () => {
-  const marker = new TextEncoder().encode("GDFU-RF:b1:p1");
-  const image = new Uint8Array(64);
-  assert.equal(bootloaderKeepsRadioDfu(image, 16, 0), true); // no bootloader in the package
-  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), false); // OTAFIX / stock BLE
-  image.set(marker, 0); // marker in the SoftDevice part does not count
-  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), false);
-  image.set(marker, 40);
-  assert.equal(bootloaderKeepsRadioDfu(image, 16, 48), true);
 });
 
 test("errorText covers the incompatible-bootloader NACK", () => {

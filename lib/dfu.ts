@@ -56,29 +56,6 @@ export function encodeStartPayload(appSize: number, sdSize = 0, blSize = 0): Arr
 /** FINISH_DFU flags bit: activate a bootloader that is not a GFSK build. */
 export const FINISH_FORCE_BOOTLOADER = 0x01;
 
-const GFSK_MARKER = new TextEncoder().encode("GDFU-RF:");
-
-/**
- * True when the bootloader in an SoftDevice/bootloader image is a GDFU GFSK
- * build (it carries the "GDFU-RF:" marker the target checks at FINISH).
- * Flashing one without it (stock BLE, OTAFIX) removes radio DFU.
- */
-export function bootloaderKeepsRadioDfu(appData: Uint8Array, sdSize: number, blSize: number): boolean {
-  if (blSize === 0) {
-    return true;
-  }
-  const bl = appData.subarray(sdSize, sdSize + blSize);
-  outer: for (let i = 0; i + GFSK_MARKER.length <= bl.length; i++) {
-    for (let j = 0; j < GFSK_MARKER.length; j++) {
-      if (bl[i + j] !== GFSK_MARKER[j]) {
-        continue outer;
-      }
-    }
-    return true;
-  }
-  return false;
-}
-
 export function encodeCommand(command: number, payload?: ArrayBuffer): ArrayBuffer {
   const body = payload ?? new ArrayBuffer(0);
   const buffer = new ArrayBuffer(1 + body.byteLength);

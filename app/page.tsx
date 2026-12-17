@@ -39,7 +39,8 @@ import {
   type NativeBleReadiness,
   type RadioConfig,
 } from "@/lib/bluetooth";
-import { bootloaderKeepsRadioDfu, DfuSession, type DfuProgress } from "@/lib/dfu";
+import { DfuSession, type DfuProgress } from "@/lib/dfu";
+import { bootloaderKeepsRadioDfu } from "@/lib/compat";
 import { packageKind, type FirmwareImage } from "@/lib/firmware";
 import type { ProxyStorage } from "@/lib/proxyFiles";
 import { AppError, useT } from "@/lib/i18n";

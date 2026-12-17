@@ -1,0 +1,110 @@
+import { BOARD_NAMES, PROFILE_LABEL, type DiscoveredTarget } from "./bluetooth";
+import { packageKind, type FirmwareImage } from "./firmware";
+
+/** Board and RF profile a GDFU bootloader was built for, read from its "GDFU-RF:b<board>:p<profile>" marker. */
+export interface BootloaderMarker {
+  board: number;
+  profile: number;
+}
+
+const MARKER_PREFIX = new TextEncoder().encode("GDFU-RF:b");
+
+/**
+ * The marker the target itself checks at FINISH (gdfu-bootloader dfu_transport_radio.c), NUL-terminated
+ * so "p1" never matches "p12". Only the bootloader part of the image counts. null = no GDFU bootloader
+ * in the package (stock BLE, OTAFIX) or no bootloader at all.
+ */
+export function readBootloaderMarker(appData: Uint8Array, sdSize: number, blSize: number): BootloaderMarker | null {
+  if (blSize === 0) {
+    return null;
+  }
+  const bl = appData.subarray(sdSize, sdSize + blSize);
+  outer: for (let i = 0; i + MARKER_PREFIX.length <= bl.length; i++) {
+    for (let j = 0; j < MARKER_PREFIX.length; j++) {
+      if (bl[i + j] !== MARKER_PREFIX[j]) {
+        continue outer;
+      }
+    }
+    const end = bl.indexOf(0, i);
+    if (end < 0) {
+      continue;
+    }
+    const tail = new TextDecoder().decode(bl.subarray(i + MARKER_PREFIX.length, end));
+    const match = /^(\d+):p(\d+)$/.exec(tail);
+    if (match) {
+      return { board: Number(match[1]), profile: Number(match[2]) };
+    }
+  }
+  return null;
+}
+
+/** True unless the package replaces the bootloader with one that has no radio DFU. */
+export function bootloaderKeepsRadioDfu(appData: Uint8Array, sdSize: number, blSize: number): boolean {
+  return blSize === 0 || readBootloaderMarker(appData, sdSize, blSize) !== null;
+}
+
+/**
+ * Board slugs used in firmware file names by MeshCore, LusoFW, ZephCore, Meshtastic and gdfu-bootloader,
+ * mapped to beacon board IDs. First match wins. XIAO and XIAO Sense share one firmware.
+ * ponytail: hand-kept; add a row when gdfu-bootloader gains a board or a source renames its builds.
+ */
+export const FIRMWARE_BOARD_PATTERNS: ReadonlyArray<{ boards: number[]; pattern: RegExp }> = [
+  { boards: [1], pattern: /heltec[_-]?(mesh[_-]node[_-])?t114/i },
+  { boards: [2], pattern: /promicro/i },
+  { boards: [3], pattern: /sense[_-]?cap[_-]solar|seeed[_-]solar|solar[_-]?p1/i },
+  { boards: [4], pattern: /rak[_-]?3401/i },
+  { boards: [5], pattern: /rak[_-]?4631/i },
+  { boards: [6, 7], pattern: /xiao[_-]?nrf52/i },
+  { boards: [8], pattern: /wio[_-]tracker[_-]l1/i },
+];
+
+/** Beacon board IDs a firmware file name is built for; empty when the name is not recognised. */
+export function firmwareBoards(name: string): number[] {
+  return FIRMWARE_BOARD_PATTERNS.find(({ pattern }) => pattern.test(name))?.boards ?? [];
+}
+
+export type Compatibility =
+  | { status: "match" }
+  | { status: "unknown" }
+  | { status: "mismatch"; reason: "board" | "band" | "bootloaderOnly"; expected: string; actual: string };
+
+function boardName(board: number): string {
+  return BOARD_NAMES[board] ?? String(board);
+}
+
+function bandName(profile: number): string {
+  return PROFILE_LABEL[profile] ?? String(profile);
+}
+
+/**
+ * Does this package fit the selected target? Bootloader packages are checked against the marker the
+ * target enforces at FINISH; firmware packages only against the board slug in their file name. A target
+ * reporting board 0 (old bootloader or proxy) cannot be checked by board.
+ */
+export function checkCompatibility(image: FirmwareImage, target: DiscoveredTarget): Compatibility {
+  const kind = packageKind(image.manifest);
+  if (kind === "bootloader") {
+    return { status: "mismatch", reason: "bootloaderOnly", expected: "_s140", actual: "_nosd" };
+  }
+  if (kind !== "application") {
+    const marker = readBootloaderMarker(image.appData, image.manifest.sdSize, image.manifest.blSize);
+    if (!marker) {
+      return { status: "unknown" };
+    }
+    if (target.board !== 0 && marker.board !== target.board) {
+      return { status: "mismatch", reason: "board", expected: boardName(marker.board), actual: boardName(target.board) };
+    }
+    if (marker.profile !== target.profile) {
+      return { status: "mismatch", reason: "band", expected: bandName(marker.profile), actual: bandName(target.profile) };
+    }
+    return { status: "match" };
+  }
+  const boards = firmwareBoards(image.name);
+  if (target.board === 0 || boards.length === 0) {
+    return { status: "unknown" };
+  }
+  if (boards.includes(target.board)) {
+    return { status: "match" };
+  }
+  return { status: "mismatch", reason: "board", expected: boardName(boards[0]), actual: boardName(target.board) };
+}

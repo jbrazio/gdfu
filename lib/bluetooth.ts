@@ -71,6 +71,9 @@ export function parseStatus(raw: DataView): ProxyStatusFrame | null {
 }
 
 /** One discovered target from the TARGET_DISCOVERY characteristic. */
+/** RF profile IDs (gdfu-bootloader gdfu_config.h) as band labels. */
+export const PROFILE_LABEL: Record<number, string> = { 1: "433 MHz", 2: "868 MHz", 3: "915 MHz" };
+
 /** Board IDs from gdfu-bootloader docs/PROTOCOL_DFU_GFSK.md. Append only. */
 export const BOARD_NAMES: Record<number, string> = {
   1: "Heltec T114",
