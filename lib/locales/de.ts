@@ -109,6 +109,8 @@ export const de: Record<MessageKey, string> = {
   savedToPhone: "{name} im Telefonspeicher gespeichert",
   confirmRemove: "{name} aus dem Proxy-Speicher entfernen?",
   confirmBootloaderDowngrade: "Dieses Paket ersetzt den GDFU-Bootloader durch einen ohne Funk-DFU, zum Beispiel OTAFIX. Danach kann das Ziel nur noch über BLE, USB oder SWD aktualisiert werden. Fortfahren?",
+  confirmBoardMismatch: "Dieses Paket ist für {expected} gebaut, das ausgewählte Ziel meldet jedoch {actual}. Das Flashen kann das Gerät unbrauchbar machen, bis es über USB oder SWD neu geflasht wird. Trotzdem fortfahren?",
+  confirmBandMismatch: "Dieser Bootloader ist für {expected} gebaut, das Ziel läuft jedoch auf {actual}. Nach dem Update ist das Ziel nur noch auf {expected} erreichbar. Trotzdem fortfahren?",
   removing: "{name} wird entfernt",
   back: "Zurück",
   proxySpace: "Proxy-Speicherplatz",

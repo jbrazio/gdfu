@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Added
 
+- Before an update the app checks that the bootloader or firmware package matches the target's board and band. A mismatch shows a warning and you can still force the update.
 - You can now flash a bootloader that is not a GDFU build, such as OTAFIX, over radio after confirming. The target loses radio DFU afterwards. This needs the matching proxy and bootloader updates.
 - ZephCore is a new firmware download source. It lists repeater builds only.
 - GDFU Bootloader is a new firmware download source. It lists repeater builds only, and only the SoftDevice packages (_s140) when a release has them, because the target refuses bootloader-only packages (_nosd) over radio. Loading a _nosd package explains that it is a USB serial update that keeps the firmware.

@@ -129,6 +129,8 @@ const enGB = {
   savedToPhone: "Saved {name} to phone storage",
   confirmRemove: "Remove {name} from proxy storage?",
   confirmBootloaderDowngrade: "This package replaces the GDFU bootloader with one that has no radio DFU, for example OTAFIX. After the update you can only update the target over BLE, USB or SWD. Continue?",
+  confirmBoardMismatch: "This package is built for {expected}, but the selected target reports {actual}. Flashing it can leave the device unusable until it is reflashed over USB or SWD. Continue anyway?",
+  confirmBandMismatch: "This bootloader is built for {expected}, but the target runs on {actual}. After the update the target is only reachable on {expected}. Continue anyway?",
   removing: "Removing {name}",
   back: "Back",
   proxySpace: "Proxy space",

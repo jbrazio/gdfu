@@ -40,7 +40,7 @@ import {
   type RadioConfig,
 } from "@/lib/bluetooth";
 import { DfuSession, type DfuProgress } from "@/lib/dfu";
-import { bootloaderKeepsRadioDfu } from "@/lib/compat";
+import { bootloaderKeepsRadioDfu, checkCompatibility } from "@/lib/compat";
 import { packageKind, type FirmwareImage } from "@/lib/firmware";
 import type { ProxyStorage } from "@/lib/proxyFiles";
 import { AppError, useT } from "@/lib/i18n";
@@ -245,10 +245,23 @@ export default function Home() {
       return;
     }
     const { sdSize, blSize } = image.manifest;
-    const forceBootloader = !bootloaderKeepsRadioDfu(image.appData, sdSize, blSize);
-    if (forceBootloader && !window.confirm(t("confirmBootloaderDowngrade"))) {
+    // Board/band check first: a mismatch is forced through the target's own marker check,
+    // which would otherwise NACK 15 at FINISH after the whole transfer.
+    const compat = checkCompatibility(image, selectedTarget);
+    if (compat.status === "mismatch") {
+      if (compat.reason === "bootloaderOnly") {
+        return; // already blocked by `incompatibility`
+      }
+      const key = compat.reason === "band" ? "confirmBandMismatch" : "confirmBoardMismatch";
+      if (!window.confirm(t(key, { expected: compat.expected, actual: compat.actual }))) {
+        return;
+      }
+    }
+    const downgrade = !bootloaderKeepsRadioDfu(image.appData, sdSize, blSize);
+    if (downgrade && !window.confirm(t("confirmBootloaderDowngrade"))) {
       return;
     }
+    const forceBootloader = downgrade || compat.status === "mismatch";
     stopDiscovery();
     setSessionError(null);
     const session = new DfuSession(ble, {

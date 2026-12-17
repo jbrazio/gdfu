@@ -109,6 +109,8 @@ export const es: Record<MessageKey, string> = {
   savedToPhone: "{name} guardado en el teléfono",
   confirmRemove: "¿Eliminar {name} del almacenamiento del proxy?",
   confirmBootloaderDowngrade: "Este paquete sustituye el bootloader GDFU por uno sin DFU por radio, por ejemplo OTAFIX. Tras la actualización, el destino solo podrá actualizarse por BLE, USB o SWD. ¿Desea continuar?",
+  confirmBoardMismatch: "Este paquete está destinado a {expected}, pero el destino seleccionado indica {actual}. Grabarlo puede dejar el dispositivo inutilizable hasta que se vuelva a grabar por USB o SWD. ¿Desea continuar de todos modos?",
+  confirmBandMismatch: "Este bootloader está destinado a {expected}, pero el destino funciona en {actual}. Tras la actualización, el destino solo será accesible en {expected}. ¿Desea continuar de todos modos?",
   removing: "Eliminando {name}",
   back: "Atrás",
   proxySpace: "Espacio del proxy",

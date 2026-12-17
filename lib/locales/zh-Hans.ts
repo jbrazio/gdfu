@@ -109,6 +109,8 @@ export const zhHans: Record<MessageKey, string> = {
   savedToPhone: "已将 {name} 保存到手机存储",
   confirmRemove: "确定要从 proxy 存储中移除 {name} 吗？",
   confirmBootloaderDowngrade: "此软件包将以不支持无线 DFU 的 bootloader（例如 OTAFIX）替换 GDFU bootloader。更新后，只能通过 BLE、USB 或 SWD 更新目标设备。是否继续？",
+  confirmBoardMismatch: "此 package 面向 {expected} 构建，但所选目标报告为 {actual}。刷写后设备可能无法使用，直至通过 USB 或 SWD 重新刷写。是否仍要继续？",
+  confirmBandMismatch: "此 bootloader 面向 {expected} 构建，但目标运行在 {actual}。更新后目标仅可在 {expected} 上访问。是否仍要继续？",
   removing: "正在移除 {name}",
   back: "返回",
   proxySpace: "Proxy 空间",

@@ -109,6 +109,8 @@ export const ko: Record<MessageKey, string> = {
   savedToPhone: "{name}을(를) 휴대폰 저장소에 저장했습니다",
   confirmRemove: "Proxy 저장소에서 {name}을(를) 제거하시겠습니까?",
   confirmBootloaderDowngrade: "이 패키지는 GDFU bootloader를 무선 DFU가 없는 bootloader(예: OTAFIX)로 교체합니다. 업데이트 후에는 BLE, USB 또는 SWD로만 대상을 업데이트할 수 있습니다. 계속하시겠습니까?",
+  confirmBoardMismatch: "이 package는 {expected}용으로 빌드되었지만 선택한 대상은 {actual}을(를) 보고합니다. flash하면 USB 또는 SWD로 다시 flash할 때까지 장치를 사용할 수 없게 될 수 있습니다. 그래도 계속하시겠습니까?",
+  confirmBandMismatch: "이 bootloader는 {expected}용으로 빌드되었지만 대상은 {actual}에서 동작합니다. 업데이트 후 대상은 {expected}에서만 접근할 수 있습니다. 그래도 계속하시겠습니까?",
   removing: "{name} 제거 중",
   back: "뒤로",
   proxySpace: "Proxy 공간",
