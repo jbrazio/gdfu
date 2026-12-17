@@ -142,7 +142,7 @@ export const es: Record<MessageKey, string> = {
     "1. Descargue el firmware del proxy para su placa (el archivo …-merged.bin).\n2. En un ordenador, abra el web flasher de meshcore.pt en Chrome o Edge.\n3. Elija Custom firmware, seleccione ESP32 (.bin) y elija el archivo.\n4. Conecte la placa por USB, pulse Continue to install y seleccione su puerto serie.",
   tutorialFlashBootloaderTitle: "Instale el bootloader del repetidor",
   tutorialFlashBootloaderBody:
-    "1. Descargue la actualización del bootloader para su placa (el archivo update-…_nosd.uf2).\n2. Conecte el repetidor a un ordenador por USB.\n3. Pulse dos veces el botón de reset: aparecerá una unidad USB.\n4. Copie el archivo .uf2 en la unidad; la placa se reiniciará automáticamente.\nComo alternativa, utilice el bootloader flasher de meshcore.pt.",
+    "Por radio: en la fuente GDFU Bootloader, elija el paquete _s140 para su placa y banda y grábelo como un firmware. Borra el firmware, que deberá volver a grabar después.\nPor USB, conservando el firmware: descargue el paquete …_nosd.zip, conecte el repetidor por USB, pulse reset dos veces y grabe el .zip con una herramienta de serial DFU (flasher de bootloader de meshcore.pt o adafruit-nrfutil). El archivo update-…_nosd.uf2 también funciona desde la unidad USB, pero borra el firmware.",
   tutorialDownloadProxy: "Firmware del proxy",
   tutorialDownloadBootloader: "Bootloader",
   tutorialWebFlasher: "Web flasher",
@@ -176,7 +176,7 @@ export const es: Record<MessageKey, string> = {
   dfuErr12: "cancelado",
   dfuErr13: "fallo del transporte de radio",
   dfuErr14: "destino ocupado con la sesión anterior; vuelva a intentarlo en ~30 s",
-  dfuErr15: "el bootloader no es un build GFSK para esta placa y banda; flashéelo por USB o SWD, o confirme el downgrade",
+  dfuErr15: "el bootloader no es una compilación GFSK para esta placa y banda; el destino lo rechazó. Elija el paquete para la placa y banda del destino, o grabe el bootloader por USB o SWD",
   fileErr1: "comando de archivo no válido",
   fileErr2: "proxy ocupado (DFU u otra transferencia en curso)",
   fileErr3: "nombre de archivo no válido",

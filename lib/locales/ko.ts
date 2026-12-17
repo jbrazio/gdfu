@@ -142,7 +142,7 @@ export const ko: Record<MessageKey, string> = {
     "1. 보드에 맞는 proxy firmware(…-merged.bin 파일)를 다운로드하십시오.\n2. 컴퓨터의 Chrome 또는 Edge에서 meshcore.pt web flasher를 여십시오.\n3. Custom firmware를 선택하고 ESP32 (.bin)를 선택한 후 파일을 지정하십시오.\n4. USB로 보드를 연결하고 Continue to install을 누른 후 시리얼 포트를 선택하십시오.",
   tutorialFlashBootloaderTitle: "리피터 bootloader 설치",
   tutorialFlashBootloaderBody:
-    "1. 보드에 맞는 bootloader 업데이트(update-…_nosd.uf2 파일)를 다운로드하십시오.\n2. USB로 리피터를 컴퓨터에 연결하십시오.\n3. 리셋 버튼을 두 번 누르면 USB 드라이브가 나타납니다.\n4. .uf2 파일을 드라이브에 복사하면 보드가 자동으로 재부팅됩니다.\n또는 meshcore.pt bootloader flasher를 사용하실 수 있습니다.",
+    "무선: GDFU Bootloader 소스에서 보드와 대역에 맞는 _s140 package를 선택하고 firmware처럼 flash하십시오. firmware가 지워지므로 이후 다시 flash해야 합니다.\nUSB(firmware 유지): …_nosd.zip package를 다운로드하고 리피터를 USB로 연결한 뒤 리셋을 두 번 누르고 serial DFU 도구(meshcore.pt bootloader flasher 또는 adafruit-nrfutil)로 .zip을 flash하십시오. update-…_nosd.uf2 파일도 USB 드라이브로 사용할 수 있지만 firmware를 지웁니다.",
   tutorialDownloadProxy: "Proxy firmware",
   tutorialDownloadBootloader: "Bootloader",
   tutorialWebFlasher: "Web flasher",
@@ -176,7 +176,7 @@ export const ko: Record<MessageKey, string> = {
   dfuErr12: "취소됨",
   dfuErr13: "무선 전송 실패",
   dfuErr14: "이전 세션으로 인해 대상이 사용 중입니다. 약 30초 후 다시 시도하십시오",
-  dfuErr15: "bootloader가 이 보드와 대역용 GFSK build가 아닙니다. USB 또는 SWD로 flash하거나 downgrade를 확인하십시오",
+  dfuErr15: "bootloader가 이 보드와 대역용 GFSK build가 아니어서 대상이 거부했습니다. 대상의 보드와 대역에 맞는 package를 선택하거나 USB 또는 SWD로 bootloader를 flash하십시오",
   fileErr1: "잘못된 파일 명령",
   fileErr2: "proxy 사용 중(DFU 또는 다른 전송 진행 중)",
   fileErr3: "잘못된 파일 이름",

@@ -445,7 +445,9 @@ test("START rejection code 2 reads as busy target, not profile mismatch", () => 
 
 test("errorText covers the incompatible-bootloader NACK", () => {
   assert.deepEqual(errorText(15), { key: "dfuErr15" });
-  assert.match(translate("en-GB", "dfuErr15"), /GFSK/);
+  assert.match(translate("en-GB", "dfuErr15"), /board and band/);
+  assert.doesNotMatch(translate("en-GB", "dfuErr15"), /confirm the downgrade/, "the UI offers no confirmation after a NACK");
+  assert.match(translate("en-GB", "tutorialFlashBootloaderBody"), /_nosd\.zip/);
 });
 
 test("bootloader success text tells the user to reflash the firmware", () => {

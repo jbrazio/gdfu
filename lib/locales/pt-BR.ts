@@ -142,7 +142,7 @@ export const ptBR: Record<MessageKey, string> = {
     "1. Baixe o firmware do proxy para a sua placa (o arquivo …-merged.bin).\n2. Em um computador, abra o web flasher do meshcore.pt no Chrome ou Edge.\n3. Escolha Custom firmware, selecione ESP32 (.bin) e escolha o arquivo.\n4. Conecte a placa por USB, clique em Continue to install e escolha a porta serial.",
   tutorialFlashBootloaderTitle: "Instale o bootloader do repetidor",
   tutorialFlashBootloaderBody:
-    "1. Baixe a atualização do bootloader para a sua placa (o arquivo update-…_nosd.uf2).\n2. Conecte o repetidor a um computador por USB.\n3. Pressione o botão de reset duas vezes: uma unidade USB será exibida.\n4. Copie o arquivo .uf2 para a unidade; a placa reinicia automaticamente.\nComo alternativa, use o bootloader flasher do meshcore.pt.",
+    "Por rádio: na fonte GDFU Bootloader, escolha o pacote _s140 para a sua placa e banda e grave-o como um firmware. Ele apaga o firmware, que deverá ser regravado em seguida.\nPor USB, mantendo o firmware: baixe o pacote …_nosd.zip, conecte o repetidor por USB, pressione reset duas vezes e grave o .zip com uma ferramenta de serial DFU (flasher de bootloader do meshcore.pt ou adafruit-nrfutil). O arquivo update-…_nosd.uf2 também funciona pela unidade USB, mas apaga o firmware.",
   tutorialDownloadProxy: "Firmware do proxy",
   tutorialDownloadBootloader: "Bootloader",
   tutorialWebFlasher: "Web flasher",
@@ -176,7 +176,7 @@ export const ptBR: Record<MessageKey, string> = {
   dfuErr12: "cancelado",
   dfuErr13: "falha no transporte de rádio",
   dfuErr14: "destino ocupado com a sessão anterior; tente novamente em ~30 s",
-  dfuErr15: "o bootloader não é um build GFSK para esta placa e banda; faça o flash por USB ou SWD, ou confirme o downgrade",
+  dfuErr15: "o bootloader não é um build GFSK para esta placa e banda; o alvo o recusou. Escolha o pacote para a placa e banda do alvo, ou grave o bootloader por USB ou SWD",
   fileErr1: "comando de arquivo inválido",
   fileErr2: "proxy ocupado (DFU ou outra transferência em andamento)",
   fileErr3: "nome de arquivo inválido",

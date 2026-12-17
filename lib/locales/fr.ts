@@ -142,7 +142,7 @@ export const fr: Record<MessageKey, string> = {
     "1. Téléchargez le firmware du proxy pour votre carte (le fichier …-merged.bin).\n2. Sur un ordinateur, ouvrez le web flasher de meshcore.pt dans Chrome ou Edge.\n3. Choisissez Custom firmware, sélectionnez ESP32 (.bin) puis le fichier.\n4. Connectez la carte en USB, cliquez sur Continue to install et choisissez son port série.",
   tutorialFlashBootloaderTitle: "Installer le bootloader du répéteur",
   tutorialFlashBootloaderBody:
-    "1. Téléchargez la mise à jour du bootloader pour votre carte (le fichier update-…_nosd.uf2).\n2. Connectez le répéteur à un ordinateur en USB.\n3. Appuyez deux fois sur le bouton reset : un lecteur USB apparaît.\n4. Copiez le fichier .uf2 sur le lecteur ; la carte redémarre automatiquement.\nVous pouvez également utiliser le bootloader flasher de meshcore.pt.",
+    "Par radio : dans la source GDFU Bootloader, choisissez le package _s140 pour votre carte et votre bande et flashez-le comme un firmware. Il efface le firmware, que vous reflasherez ensuite.\nPar USB, en conservant le firmware : téléchargez le package …_nosd.zip, connectez le répéteur en USB, appuyez deux fois sur reset et flashez le .zip avec un outil de serial DFU (flasher de bootloader meshcore.pt ou adafruit-nrfutil). Le fichier update-…_nosd.uf2 fonctionne aussi via le lecteur USB, mais efface le firmware.",
   tutorialDownloadProxy: "Firmware du proxy",
   tutorialDownloadBootloader: "Bootloader",
   tutorialWebFlasher: "Web flasher",
@@ -176,7 +176,7 @@ export const fr: Record<MessageKey, string> = {
   dfuErr12: "annulé",
   dfuErr13: "défaillance du transport radio",
   dfuErr14: "cible occupée par la session précédente ; réessayez dans ~30 s",
-  dfuErr15: "le bootloader n'est pas un build GFSK pour cette carte et cette bande ; flashez-le par USB ou SWD, ou confirmez le downgrade",
+  dfuErr15: "le bootloader n'est pas un build GFSK pour cette carte et cette bande ; la cible l'a refusé. Choisissez le package pour la carte et la bande de la cible, ou flashez le bootloader par USB ou SWD",
   fileErr1: "commande de fichier non valide",
   fileErr2: "proxy occupé (DFU ou autre transfert en cours)",
   fileErr3: "nom de fichier non valide",

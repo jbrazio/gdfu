@@ -142,7 +142,7 @@ export const de: Record<MessageKey, string> = {
     "1. Laden Sie die Proxy-Firmware für Ihr Board herunter (die Datei …-merged.bin).\n2. Öffnen Sie auf einem Computer den Web Flasher von meshcore.pt in Chrome oder Edge.\n3. Wählen Sie Custom firmware, dann ESP32 (.bin), und wählen Sie die Datei aus.\n4. Verbinden Sie das Board per USB, klicken Sie auf Continue to install und wählen Sie den seriellen Port.",
   tutorialFlashBootloaderTitle: "Repeater-Bootloader installieren",
   tutorialFlashBootloaderBody:
-    "1. Laden Sie das Bootloader-Update für Ihr Board herunter (die Datei update-…_nosd.uf2).\n2. Verbinden Sie den Repeater per USB mit einem Computer.\n3. Drücken Sie zweimal die Reset-Taste: Ein USB-Laufwerk wird angezeigt.\n4. Kopieren Sie die .uf2-Datei auf das Laufwerk; das Board startet automatisch neu.\nAlternativ können Sie den Bootloader Flasher von meshcore.pt verwenden.",
+    "Über Funk: Wählen Sie in der Quelle GDFU Bootloader das _s140-Paket für Ihr Board und Band und flashen Sie es wie eine Firmware. Es löscht die Firmware, die Sie anschließend neu flashen.\nÜber USB, mit Erhalt der Firmware: Laden Sie das Paket …_nosd.zip herunter, verbinden Sie den Repeater per USB, drücken Sie zweimal Reset und flashen Sie die .zip mit einem Serial-DFU-Werkzeug (meshcore.pt Bootloader-Flasher oder adafruit-nrfutil). Die Datei update-…_nosd.uf2 funktioniert auch über das USB-Laufwerk, löscht aber die Firmware.",
   tutorialDownloadProxy: "Proxy-Firmware",
   tutorialDownloadBootloader: "Bootloader",
   tutorialWebFlasher: "Web Flasher",
@@ -176,7 +176,7 @@ export const de: Record<MessageKey, string> = {
   dfuErr12: "abgebrochen",
   dfuErr13: "Fehler im Funktransport",
   dfuErr14: "Ziel durch vorherige Sitzung belegt; in ca. 30 s erneut versuchen",
-  dfuErr15: "Bootloader ist kein GFSK-Build für dieses Board und Band; per USB oder SWD flashen oder das Downgrade bestätigen",
+  dfuErr15: "der Bootloader ist kein GFSK-Build für dieses Board und Band; das Ziel hat ihn abgelehnt. Wählen Sie das Paket für Board und Band des Ziels oder flashen Sie den Bootloader über USB oder SWD",
   fileErr1: "ungültiger Dateibefehl",
   fileErr2: "Proxy ausgelastet (DFU oder andere Übertragung läuft)",
   fileErr3: "ungültiger Dateiname",

@@ -142,7 +142,7 @@ export const zhHans: Record<MessageKey, string> = {
     "1. 下载适用于您开发板的 proxy firmware（…-merged.bin 文件）。\n2. 在电脑上使用 Chrome 或 Edge 打开 meshcore.pt web flasher。\n3. 选择 Custom firmware，选择 ESP32 (.bin) 并选中该文件。\n4. 通过 USB 连接开发板，点击 Continue to install 并选择其串口。",
   tutorialFlashBootloaderTitle: "安装中继器 bootloader",
   tutorialFlashBootloaderBody:
-    "1. 下载适用于您开发板的 bootloader 更新（update-…_nosd.uf2 文件）。\n2. 通过 USB 将中继器连接到电脑。\n3. 连按两次复位按钮：电脑上将出现一个 USB 驱动器。\n4. 将 .uf2 文件复制到该驱动器；开发板将自动重启。\n您也可以使用 meshcore.pt bootloader flasher。",
+    "无线方式：在 GDFU Bootloader 来源中选择适用于您开发板和频段的 _s140 package，并像 firmware 一样刷写。它会擦除 firmware，之后需重新刷写。\nUSB 方式（保留 firmware）：下载 …_nosd.zip package，通过 USB 连接中继器，连按两次复位，然后用 serial DFU 工具（meshcore.pt bootloader 刷写器或 adafruit-nrfutil）刷写该 .zip。update-…_nosd.uf2 文件也可通过 USB 驱动器使用，但会擦除 firmware。",
   tutorialDownloadProxy: "Proxy firmware",
   tutorialDownloadBootloader: "Bootloader",
   tutorialWebFlasher: "Web flasher",
@@ -176,7 +176,7 @@ export const zhHans: Record<MessageKey, string> = {
   dfuErr12: "已取消",
   dfuErr13: "无线传输失败",
   dfuErr14: "目标正忙于上一会话；请约 30 秒后重试",
-  dfuErr15: "bootloader 不是适用于此板卡和频段的 GFSK build；请通过 USB 或 SWD 刷写，或确认 downgrade",
+  dfuErr15: "bootloader 不是适用于此开发板和频段的 GFSK 构建；目标已拒绝。请选择与目标开发板和频段匹配的 package，或通过 USB 或 SWD 刷写 bootloader",
   fileErr1: "无效的文件命令",
   fileErr2: "proxy 正忙（DFU 或其他传输正在进行）",
   fileErr3: "无效的文件名",
