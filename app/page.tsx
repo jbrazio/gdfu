@@ -276,7 +276,7 @@ export default function Home() {
           return;
         }
         setProgress(value);
-        if (value.phase === "success" || value.phase === "failed" || value.phase === "cancelled") {
+        if (value.phase === "success" || value.phase === "unverified" || value.phase === "failed" || value.phase === "cancelled") {
           sessionRef.current = null;
         }
       },
@@ -328,7 +328,7 @@ export default function Home() {
   // Warn before closing/reloading during an active update (web); the
   // Capacitor Android app keeps running in the background.
   const dfuActive = useMemo(
-    () => progress !== null && !["success", "failed", "cancelled"].includes(progress.phase),
+    () => progress !== null && !["success", "unverified", "failed", "cancelled"].includes(progress.phase),
     [progress],
   );
 
@@ -356,7 +356,7 @@ export default function Home() {
       connected &&
       selectedTarget !== null &&
       image !== null &&
-      (progress === null || ["success", "failed", "cancelled"].includes(progress.phase)) &&
+      (progress === null || ["success", "unverified", "failed", "cancelled"].includes(progress.phase)) &&
       incompatibility === null,
     [connected, selectedTarget, image, progress, incompatibility],
   );

@@ -212,6 +212,7 @@ test("DfuSession treats a returning beacon as success after a bootloader update"
     appData,
     sdSize: 128,
     blSize: 64,
+    expectBeacon: true,
     bootVerifyTimeoutMs: 150,
     onProgress: (value) => phases.push(value),
   });
@@ -229,11 +230,82 @@ test("DfuSession fails a bootloader update whose target never beacons again", as
     appData,
     sdSize: 128,
     blSize: 64,
+    expectBeacon: true,
     bootVerifyTimeoutMs: 150,
     onProgress: () => undefined,
   });
 
   await assert.rejects(session.run(), /bootloader update not confirmed/);
+});
+
+/** Live entry for target 1 whose proxy appends the beacon board byte (newer proxies). */
+const liveDiscoveryWithBoard = (board: number) => () => new DataView(new Uint8Array([1, 0, 0, 0, 1, 1, 196, 0, 5, board]).buffer);
+
+/** The proxy reports the target's FINISH NACK: image failed validation in flash. */
+class FinishNackBle extends FakeBle {
+  async writeCharacteristic(uuid: string, value: ArrayBuffer, withoutResponse = false): Promise<void> {
+    if (uuid === GDFU_CHAR_UUIDS.command && new Uint8Array(value)[0] === 5) {
+      this.writes.push({ uuid, withoutResponse, bytes: [...new Uint8Array(value)] });
+      const listener = (this as unknown as { statusListener: ((frame: ProxyStatusFrame) => void) | null }).statusListener;
+      queueMicrotask(() => listener?.({ state: ProxyState.Error, acceptedBytes: 196, confirmedBytes: 196, lastError: 15, ackRssi: null }));
+      return;
+    }
+    return super.writeCharacteristic(uuid, value, withoutResponse);
+  }
+}
+
+test("bootloader update passes both checks: validated in flash, then back with the expected board", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(liveDiscoveryWithBoard(1))(ble);
+  const phases: DfuProgress[] = [];
+  await new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, expectedBoard: 1,
+    bootVerifyTimeoutMs: 150, onProgress: (value) => phases.push(value),
+  }).run();
+  const order = phases.map((value) => value.phase);
+  assert.ok(order.indexOf("finishing") < order.indexOf("verifying"), "verifying follows finishing");
+  assert.ok(order.indexOf("verifying") < order.indexOf("success"));
+  assert.ok(phases.filter((value) => value.phase === "finishing").every((value) => value.validated === false));
+  assert.ok(phases.slice(order.indexOf("verifying")).every((value) => value.validated === true));
+});
+
+test("bootloader update fails the reboot check when another board's bootloader answers", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(liveDiscoveryWithBoard(3))(ble);
+  const phases: DfuProgress[] = [];
+  const run = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, expectedBoard: 1,
+    bootVerifyTimeoutMs: 150, onProgress: (value) => phases.push(value),
+  }).run();
+  await assert.rejects(run, (error: unknown) => (error as { key?: string }).key === "errBootloaderBoardMismatch");
+  assert.equal(phases.at(-1)?.phase, "failed");
+  assert.equal(phases.at(-1)?.validated, true);
+});
+
+test("forced bootloader update without a beacon ends unverified, not failed", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  const phases: DfuProgress[] = [];
+  await new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, expectedBoard: 3, forceBootloader: true,
+    bootVerifyTimeoutMs: 50, onProgress: (value) => phases.push(value),
+  }).run();
+  assert.equal(phases.at(-1)?.phase, "unverified");
+  assert.equal(phases.at(-1)?.validated, true);
+});
+
+test("a FINISH NACK fails the flash validation check before any reboot check", async () => {
+  const ble = new FinishNackBle();
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  const phases: DfuProgress[] = [];
+  const run = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true,
+    bootVerifyTimeoutMs: 50, onProgress: (value) => phases.push(value),
+  }).run();
+  await assert.rejects(run, (error: unknown) => (error as { key?: string }).key === "errPostvalidation");
+  assert.equal(phases.at(-1)?.phase, "failed");
+  assert.equal(phases.at(-1)?.validated, false);
+  assert.ok(!phases.some((value) => value.phase === "verifying"));
 });
 
 test("encodeStartPayload sets SoftDevice/bootloader mode and sizes", () => {
@@ -397,7 +469,7 @@ test("forced bootloader downgrade succeeds without a GFSK beacon and fails if on
     const ble = new FakeBle();
     discoveryAfterSelection(discovery)(ble);
     const run = new DfuSession(ble as unknown as GdfuBle, {
-      target, initData, appData, sdSize: 96, blSize: 96, forceBootloader: true,
+      target, initData, appData, sdSize: 96, blSize: 96, forceBootloader: true, expectBeacon: false,
       bootVerifyTimeoutMs: 50, onProgress: () => {},
     }).run();
     if (expectFailure) {

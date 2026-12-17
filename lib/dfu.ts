@@ -90,7 +90,11 @@ export type DfuPhase =
   | "init"
   | "streaming"
   | "finishing"
+  /** FINISH acknowledged (image validated in flash); waiting for the reboot check. */
+  | "verifying"
   | "success"
+  /** Validated in flash, but a forced update's reboot cannot be confirmed over radio. */
+  | "unverified"
   | "failed"
   | "cancelled";
 
@@ -100,6 +104,8 @@ export interface DfuProgress {
   bleDeliveredBytes: number;
   confirmedBytes: number;
   totalBytes: number;
+  /** First confirmation: the target ACKed FINISH, so CRC16 (and marker, unless forced) passed in flash. */
+  validated: boolean;
   /** Failure cause (AppError when known); render with useErrorText. */
   error: unknown;
 }
@@ -129,8 +135,15 @@ export interface DfuSessionOptions {
   /** SoftDevice/bootloader split of appData; omitted for an application. */
   sdSize?: number;
   blSize?: number;
-  /** Let the target activate a bootloader without the GFSK marker (user-confirmed downgrade). */
+  /** Skip the target's marker check at FINISH (user-confirmed downgrade or board/band mismatch). */
   forceBootloader?: boolean;
+  /**
+   * Second confirmation for a bootloader package: true when the package carries a GDFU bootloader
+   * that must beacon again after the reboot; false for firmware and non-GDFU bootloaders, which must not.
+   */
+  expectBeacon?: boolean;
+  /** Board ID the returning beacon must carry (from the package marker); 0 = don't check. */
+  expectedBoard?: number;
   onProgress: (progress: DfuProgress) => void;
   /** Test seam: budget for the post-FINISH boot verify (default 20 s). */
   bootVerifyTimeoutMs?: number;
@@ -166,6 +179,9 @@ export class DfuSession {
     private readonly options: DfuSessionOptions,
   ) {}
 
+  /** Set once the target ACKs FINISH; every later snapshot (success or failure) carries it. */
+  private validated = false;
+
   cancel(): void {
     this.cancelled = true;
   }
@@ -181,6 +197,7 @@ export class DfuSession {
       bleDeliveredBytes,
       confirmedBytes,
       totalBytes: this.options.appData.length,
+      validated: this.validated,
       error,
     });
   }
@@ -233,6 +250,7 @@ export class DfuSession {
     // A SoftDevice/bootloader update leaves no app, so success is the new
     // bootloader beaconing again rather than the beacon staying gone.
     const bootloaderUpdate = sdSize > 0 || blSize > 0;
+    const expectBeacon = this.options.expectBeacon ?? false;
     const totalBytes = appData.length;
     let unsubscribe: () => Promise<void> = async () => undefined;
     try {
@@ -373,8 +391,11 @@ export class DfuSession {
       if (!finished || finished.state !== ProxyState.Idle) {
         throw finished ? new DfuFailure("errPostvalidation", { reason: errorText(finished.lastError) }) : new DfuFailure("errFinishNoAck");
       }
+      // First confirmation done: the image passed the target's checks in flash.
+      this.validated = true;
+      this.progress("verifying", confirmed, sentBytes);
 
-      // 7. Boot verify. The proxy's IDLE only proves the target ACKed FINISH
+      // 7. Boot verify (second confirmation). The proxy's IDLE only proves the target ACKed FINISH
       // (CRC validated + image activated); the target then spends up to
       // the bootloader's GDFU_FINISH_ACK_WINDOW_MS (12 s) re-ACKing lost
       // retries before it resets. The beacon ID is MAC-derived, so it
@@ -397,9 +418,15 @@ export class DfuSession {
           const beacon = entries.find(
             (entry) => entry.targetId === target.targetId && entry.ttlSeconds > 0,
           );
-          // A forced (non-GDFU) bootloader never beacons over GFSK: a beacon
-          // then means the old GDFU bootloader is still running.
-          if (beacon && bootloaderUpdate && !this.options.forceBootloader) {
+          // A GDFU bootloader must come back beaconing, and with the board it was
+          // built for (the beacon carries the running bootloader's board ID).
+          // Firmware and non-GDFU bootloaders must not beacon: a beacon means
+          // the old bootloader is still running.
+          if (beacon && expectBeacon) {
+            const expectedBoard = this.options.expectedBoard ?? 0;
+            if (expectedBoard !== 0 && beacon.board !== 0 && beacon.board !== expectedBoard) {
+              throw new DfuFailure("errBootloaderBoardMismatch", { expected: expectedBoard, actual: beacon.board });
+            }
             bootloaderBack = true;
             continue;
           }
@@ -417,7 +444,13 @@ export class DfuSession {
         }
         await sleep(Math.min(DISCOVERY_POLL_MS, Math.max(0, verifyDeadline - Date.now())));
       }
-      if (bootloaderUpdate && !bootloaderBack && !this.options.forceBootloader) {
+      if (expectBeacon && !bootloaderBack) {
+        if (this.options.forceBootloader) {
+          // Forced onto another board/band: the new bootloader may beacon where this
+          // proxy cannot hear it. Accepted by the target, but not confirmed.
+          this.progress("unverified", confirmed, sentBytes);
+          return;
+        }
         throw new DfuFailure("errBootloaderNotBack");
       }
       this.progress("success", confirmed, sentBytes);

@@ -2,8 +2,10 @@
 
 /** DFU card: readiness checklist, start/cancel, progress with time remaining, result. */
 
+import CancelIcon from "@mui/icons-material/Cancel";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CloseIcon from "@mui/icons-material/Close";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutlineOutlined";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import SystemUpdateAltIcon from "@mui/icons-material/SystemUpdateAlt";
 import Alert from "@mui/material/Alert";
@@ -18,7 +20,7 @@ import { CardTitle } from "@/components/CardTitle";
 import { formatSize } from "@/components/StorageManager";
 import type { DiscoveredTarget } from "@/lib/bluetooth";
 import type { DfuProgress } from "@/lib/dfu";
-import { splitFirmwareName, type FirmwareImage } from "@/lib/firmware";
+import { packageKind, splitFirmwareName, type FirmwareImage } from "@/lib/firmware";
 import { useErrorText, useT, type MessageKey } from "@/lib/i18n";
 
 const PHASE_LABEL: Record<DfuProgress["phase"], MessageKey> = {
@@ -28,7 +30,9 @@ const PHASE_LABEL: Record<DfuProgress["phase"], MessageKey> = {
   init: "phaseInit",
   streaming: "phaseStreaming",
   finishing: "phaseFinishing",
+  verifying: "phaseVerifying",
   success: "phaseSuccess",
+  unverified: "phaseUnverified",
   failed: "phaseFailed",
   cancelled: "phaseCancelled",
 };
@@ -36,6 +40,26 @@ const PHASE_LABEL: Record<DfuProgress["phase"], MessageKey> = {
 function formatElapsed(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000);
   return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
+}
+
+/**
+ * One of the two confirmations after the transfer: the image validated in flash (FINISH ACK),
+ * and the target rebooted into it (beacon check).
+ */
+function Verification({ state, label }: { state: "ok" | "pending" | "failed" | "unknown"; label: string }): React.ReactElement {
+  const icon =
+    state === "ok" ? <CheckCircleIcon color="success" fontSize="small" />
+    : state === "failed" ? <CancelIcon color="error" fontSize="small" />
+    : state === "unknown" ? <HelpOutlineIcon color="warning" fontSize="small" />
+    : <CircularProgress size={16} sx={{ m: "2px" }} />;
+  return (
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minWidth: 0 }}>
+      {icon}
+      <Typography variant="body2" sx={{ color: state === "pending" ? "text.secondary" : "text.primary" }}>
+        {label}
+      </Typography>
+    </Stack>
+  );
 }
 
 /** Checklist row shown before an update can start. */
@@ -118,8 +142,16 @@ export function DfuSection({
   const pct = total > 0 ? Math.min(100, (imageConfirmed / total) * 100) : 0;
 
   const phase = progress?.phase ?? "idle";
-  const finished = phase === "success" || phase === "failed" || phase === "cancelled";
-  const validating = phase === "finishing";
+  const finished = phase === "success" || phase === "unverified" || phase === "failed" || phase === "cancelled";
+  const validating = phase === "finishing" || phase === "verifying";
+  const bootloaderPackage = image !== null && packageKind(image.manifest) !== "application";
+  // Second confirmation, shown once the first (FINISH ACK) is in.
+  const bootState =
+    phase === "verifying" ? "pending"
+    : phase === "success" ? "ok"
+    : phase === "unverified" ? "unknown"
+    : phase === "failed" ? "failed"
+    : null;
   const etaMs = active && !validating && pct > 2 && startedAt !== null ? (elapsedMs * (100 - pct)) / pct : null;
   const firmware = image ? splitFirmwareName(image.name) : null;
 
@@ -147,7 +179,7 @@ export function DfuSection({
 
         {incompatibility && !active && <Alert severity="warning">{incompatibility}</Alert>}
 
-        {(active || phase === "success") && (
+        {(active || phase === "success" || phase === "unverified") && (
           <Stack spacing={1}>
             <Stack direction="row" sx={{ alignItems: "baseline", justifyContent: "space-between" }}>
               <Typography variant="h4" component="p" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
@@ -160,7 +192,7 @@ export function DfuSection({
             <LinearProgress
               variant={pct > 0 && !validating ? "determinate" : "indeterminate"}
               value={pct}
-              color={phase === "success" ? "success" : "primary"}
+              color={phase === "success" ? "success" : phase === "unverified" ? "warning" : "primary"}
               sx={{ height: 8, borderRadius: 4 }}
             />
             <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
@@ -169,10 +201,24 @@ export function DfuSection({
           </Stack>
         )}
 
-        {validating && (
+        {phase === "finishing" && (
           <Alert severity="info" icon={<CircularProgress size={20} />} role="status">
             {t("dfuValidating")}
           </Alert>
+        )}
+        {progress?.validated && bootState !== null && (
+          <Stack spacing={1} role="status">
+            <Verification state="ok" label={t("verifyFlashOk")} />
+            <Verification
+              state={bootState}
+              label={
+                bootState === "pending" ? t("verifyBootPending")
+                : bootState === "ok" ? t(bootloaderPackage ? "verifyBootBootloaderOk" : "verifyBootOk")
+                : bootState === "unknown" ? t("errForcedUnverified")
+                : t("verifyBootFailed", { reason: errorText(progress?.error ?? sessionError) })
+              }
+            />
+          </Stack>
         )}
         {active && <Alert severity="info" icon={false}>{t("keepNear")}</Alert>}
         {phase === "success" && (
@@ -180,8 +226,9 @@ export function DfuSection({
             {t("dfuSuccess")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
           </Alert>
         )}
+        {phase === "unverified" && <Alert severity="warning">{t("errForcedUnverified")}</Alert>}
         {phase === "cancelled" && <Alert severity="info">{t("dfuCancelled")}</Alert>}
-        {(progress?.error ?? sessionError) != null && (
+        {(progress?.error ?? sessionError) != null && !progress?.validated && (
           <Alert severity="error">{errorText(progress?.error ?? sessionError)}</Alert>
         )}
 
@@ -189,7 +236,7 @@ export function DfuSection({
           <Button variant="outlined" color="error" size="large" fullWidth startIcon={<CloseIcon />} onClick={onCancel}>
             {t("cancelUpdate")}
           </Button>
-        ) : phase === "success" ? (
+        ) : phase === "success" || phase === "unverified" ? (
           <Button variant="contained" size="large" fullWidth startIcon={<SystemUpdateAltIcon />} onClick={onFlashAnother}>
             {t("flashAnother")}
           </Button>
