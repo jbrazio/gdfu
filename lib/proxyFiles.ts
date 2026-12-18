@@ -245,6 +245,8 @@ export function encodeUploadBegin(
 export interface GattLink {
   readCharacteristic(uuid: string): Promise<DataView>;
   writeCharacteristic(uuid: string, value: ArrayBuffer, withoutResponse?: boolean): Promise<void>;
+  /** GATT discovery result; links without it fall back to reading the characteristic. */
+  hasCharacteristic?(uuid: string): Promise<boolean>;
 }
 
 export interface TransferOptions {
@@ -255,13 +257,43 @@ export interface TransferOptions {
 /** Chunk writes between STATUS reads: a failed chunk is sticky on the proxy. */
 const STATUS_CHECK_EVERY = 32;
 
-/** `null` is the compatibility signal for proxies without the 0040–0043 group. */
-export async function getProxyStorageIfSupported(link: GattLink): Promise<ProxyStorage | null> {
+/**
+ * File storage on the connected proxy. `hasStorage` is false only when the 0040–0043 group is known
+ * to be absent, as on a Companion Bootloader or older ESP32 firmware. It is null when the app could
+ * not tell. A failed read never counts as absent. `storage` is null when the read failed.
+ */
+export interface StorageProbe {
+  hasStorage: boolean | null;
+  storage: ProxyStorage | null;
+}
+
+const STORAGE_READ_ATTEMPTS = 2;
+const STORAGE_RETRY_MS = 200;
+
+export async function probeProxyStorage(link: GattLink): Promise<StorageProbe> {
+  let discovered: boolean | null = null;
   try {
-    const storage = parseStorage(await link.readCharacteristic(FILE_CHAR_UUIDS.storage));
-    return storage;
+    discovered = (await link.hasCharacteristic?.(FILE_CHAR_UUIDS.storage)) ?? null;
   } catch {
-    return null;
+    // Discovery unavailable: let the read decide.
+  }
+  if (discovered === false) {
+    return { hasStorage: false, storage: null };
+  }
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const storage = parseStorage(await link.readCharacteristic(FILE_CHAR_UUIDS.storage));
+      return { hasStorage: true, storage };
+    } catch (error) {
+      // Web Bluetooth reports a characteristic missing at connect this way; anything else is inconclusive.
+      if (discovered === null && error instanceof AppError && error.key === "errNoCharacteristic") {
+        return { hasStorage: false, storage: null };
+      }
+      if (attempt >= STORAGE_READ_ATTEMPTS) {
+        return { hasStorage: discovered, storage: null };
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, STORAGE_RETRY_MS));
   }
 }
 

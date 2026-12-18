@@ -159,7 +159,8 @@ export function isTargetProfileCompatible(target: DiscoveredTarget, radio: Radio
  * early builds the 12-digit address; both are still accepted. iOS hides the address behind a per-phone
  * UUID, so the device ID can't be used. ESP32 proxies use the
  * same name format but keep their own profile in NVS. Only they have file storage, so
- * `hasFileStorage` makes this return null.
+ * `hasFileStorage` makes this return null. Pass true when storage could not be ruled out: treating an
+ * ESP32 as a Companion would overwrite the radio settings it keeps.
  */
 export function companionRadioId(name: string | null | undefined, hasFileStorage: boolean): string | null {
   if (hasFileStorage) {
@@ -230,6 +231,8 @@ export interface BleTransport {
   read(uuid: string): Promise<DataView>;
   write(uuid: string, value: ArrayBuffer, withoutResponse: boolean): Promise<void>;
   readRssi(): Promise<number | null>;
+  /** Whether the connected proxy's GDFU service has this characteristic, from GATT discovery. */
+  hasCharacteristic(uuid: string): Promise<boolean>;
   /** Advertised name of the connected proxy, if known. */
   readonly name: string | null;
   /** Start STATUS notifications; returns an unsubscribe function. */
@@ -413,6 +416,13 @@ export class WebBluetoothTransport implements BleTransport {
     return this.char(uuid).readValue();
   }
 
+  async hasCharacteristic(uuid: string): Promise<boolean> {
+    if (!this.isConnected) {
+      throw new AppError("errNotConnected");
+    }
+    return this.chars.has(uuid);
+  }
+
   async write(uuid: string, value: ArrayBuffer, withoutResponse: boolean): Promise<void> {
     const characteristic = this.char(uuid);
     if (withoutResponse) {
@@ -552,6 +562,15 @@ export class CapacitorBleTransport implements BleTransport {
     return this.onDevice((id) => BleClient.read(id, GDFU_SERVICE_UUID, uuid));
   }
 
+  async hasCharacteristic(uuid: string): Promise<boolean> {
+    const services = await this.onDevice((id) => BleClient.getServices(id));
+    const service = services.find((entry) => entry.uuid.toLowerCase() === GDFU_SERVICE_UUID);
+    if (!service) {
+      throw new AppError("errNoCharacteristic", { uuid: GDFU_SERVICE_UUID });
+    }
+    return service.characteristics.some((entry) => entry.uuid.toLowerCase() === uuid);
+  }
+
   async write(uuid: string, value: ArrayBuffer, withoutResponse: boolean): Promise<void> {
     const data = numbersToDataView(Array.from(new Uint8Array(value)));
     await this.onDevice((id) =>
@@ -671,6 +690,10 @@ export class GdfuBle {
 
   async readRssi(): Promise<number | null> {
     return this.transport.readRssi();
+  }
+
+  async hasCharacteristic(uuid: string): Promise<boolean> {
+    return this.transport.hasCharacteristic(uuid);
   }
 
   /**

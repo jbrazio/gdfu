@@ -84,6 +84,11 @@ export class BleakTransport implements BleTransport {
     return null;
   }
 
+  /** The bridge does not expose GATT discovery; callers fall back to reading the characteristic. */
+  async hasCharacteristic(): Promise<boolean> {
+    throw new Error("GATT discovery is not available through the bleak bridge");
+  }
+
   async subscribeStatus(onFrame: (frame: ProxyStatusFrame) => void): Promise<() => Promise<void>> {
     const uuid = GDFU_CHAR_UUIDS.status;
     const cb = (bytes: Uint8Array): void => {

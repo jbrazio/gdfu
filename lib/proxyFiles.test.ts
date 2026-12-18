@@ -230,22 +230,63 @@ void (async () => {
 });
 
 void (async () => {
-  const { getProxyStorageIfSupported } = await import("./proxyFiles");
-  const storage = await getProxyStorageIfSupported({
+  const { probeProxyStorage } = await import("./proxyFiles");
+  const { AppError } = await import("./i18n");
+  const { companionRadioId } = await import("./bluetooth");
+  const storageBytes = () => view([...be32(8192), ...be32(1024), 0, 1]);
+  const storage = { totalBytes: 8192, usedBytes: 1024, fileCount: 1 };
+  const writeCharacteristic = async () => undefined;
+  const fail = async (): Promise<DataView> => { throw new Error("GATT read failed"); };
+  // Only a conclusive "absent" may classify a "GDFU 0x…" proxy as a Companion Bootloader.
+  const radioIdFor = (hasStorage: boolean | null) => companionRadioId("GDFU 0xAFEBEEF", hasStorage !== false);
+
+  const ok = await probeProxyStorage({
     readCharacteristic: async (uuid) => {
       assert.equal(uuid, FILE_CHAR_UUIDS.storage);
-      return view([...be32(8192), ...be32(1024), 0, 1]);
+      return storageBytes();
     },
-    writeCharacteristic: async () => undefined,
+    writeCharacteristic,
   });
-  assert.deepEqual(storage, { totalBytes: 8192, usedBytes: 1024, fileCount: 1 });
-  assert.equal(
-    await getProxyStorageIfSupported({
-      readCharacteristic: async () => { throw new Error("characteristic unavailable"); },
-      writeCharacteristic: async () => undefined,
-    }),
-    null,
-  );
+  assert.deepEqual(ok, { hasStorage: true, storage });
+  assert.equal(radioIdFor(ok.hasStorage), null, "an ESP32 with working storage keeps its settings");
+
+  // Discovery says absent: a genuine Companion, no read needed.
+  const absent = await probeProxyStorage({
+    hasCharacteristic: async () => false,
+    readCharacteristic: async () => assert.fail("absent storage must not be read"),
+    writeCharacteristic,
+  });
+  assert.deepEqual(absent, { hasStorage: false, storage: null });
+  assert.equal(radioIdFor(absent.hasStorage), "AFEBEEF", "a Companion without storage gets its startup settings");
+
+  // Web Bluetooth: the characteristic was not found at connect.
+  const webAbsent = await probeProxyStorage({
+    readCharacteristic: async () => { throw new AppError("errNoCharacteristic", { uuid: FILE_CHAR_UUIDS.storage }); },
+    writeCharacteristic,
+  });
+  assert.deepEqual(webAbsent, { hasStorage: false, storage: null });
+
+  // Transient read failures never count as absent.
+  const discoveredButUnreadable = await probeProxyStorage({ hasCharacteristic: async () => true, readCharacteristic: fail, writeCharacteristic });
+  assert.deepEqual(discoveredButUnreadable, { hasStorage: true, storage: null });
+  assert.equal(radioIdFor(discoveredButUnreadable.hasStorage), null);
+  const inconclusive = await probeProxyStorage({ readCharacteristic: fail, writeCharacteristic });
+  assert.deepEqual(inconclusive, { hasStorage: null, storage: null });
+  assert.equal(radioIdFor(inconclusive.hasStorage), null, "an inconclusive probe must not trigger Companion radio writes");
+  const discoveryFailed = await probeProxyStorage({
+    hasCharacteristic: async () => { throw new Error("getServices failed"); },
+    readCharacteristic: fail,
+    writeCharacteristic,
+  });
+  assert.equal(discoveryFailed.hasStorage, null);
+
+  // One transient failure is retried.
+  let reads = 0;
+  const retried = await probeProxyStorage({
+    readCharacteristic: async () => (reads++ === 0 ? fail() : storageBytes()),
+    writeCharacteristic,
+  });
+  assert.deepEqual(retried, { hasStorage: true, storage });
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

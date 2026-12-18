@@ -152,6 +152,8 @@ export interface DfuSessionOptions {
 
 export class DfuFailure extends AppError {}
 export class DfuCancelledError extends Error {}
+/** Thrown inside a retired session to unwind it without touching the link. */
+class DfuRetiredError extends Error {}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -172,6 +174,8 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 
 export class DfuSession {
   private cancelled = false;
+  private retired = false;
+  private unsubscribeStatus: (() => Promise<void> | void) | null = null;
   private statusFrames: ProxyStatusFrame[] = [];
   private statusChanged: (() => void) | null = null;
 
@@ -190,12 +194,48 @@ export class DfuSession {
     }
   }
 
+  /**
+   * Detach the session for good when its connection is reset or dropped, at any phase. A retired
+   * session sends no more commands, polls no more DISCOVERY and reports no progress. It cannot touch
+   * a later connection or transfer that reuses the same BLE object.
+   */
+  retire(): void {
+    if (this.retired) {
+      return;
+    }
+    this.retired = true;
+    this.statusChanged?.();
+    this.statusChanged = null;
+    void this.releaseStatus();
+  }
+
+  /** The link, or a throw once the session is retired. Every BLE operation goes through here. */
+  private get link(): GdfuBle {
+    if (this.retired) {
+      throw new DfuRetiredError();
+    }
+    return this.ble;
+  }
+
+  private async releaseStatus(): Promise<void> {
+    const unsubscribe = this.unsubscribeStatus;
+    this.unsubscribeStatus = null;
+    try {
+      await unsubscribe?.();
+    } catch {
+      // Disconnect may already have removed the notification subscription.
+    }
+  }
+
   private progress(
     phase: DfuPhase,
     confirmedBytes: number,
     bleDeliveredBytes: number,
     error: unknown = null,
   ): void {
+    if (this.retired) {
+      return;
+    }
     this.options.onProgress({
       phase,
       bleDeliveredBytes,
@@ -207,6 +247,9 @@ export class DfuSession {
   }
 
   private throwIfCancelled(): void {
+    if (this.retired) {
+      throw new DfuRetiredError();
+    }
     if (this.cancelled) {
       throw new DfuCancelledError();
     }
@@ -240,7 +283,7 @@ export class DfuSession {
         sleep(Math.min(STATUS_FALLBACK_POLL_MS, Math.max(0, deadline - Date.now()))),
       ]);
       if (this.statusFrames.length === 0) {
-        const polled = await this.ble.readStatus();
+        const polled = await this.link.readStatus();
         if (polled) {
           this.onStatus(polled);
         }
@@ -256,12 +299,13 @@ export class DfuSession {
     const bootloaderUpdate = sdSize > 0 || blSize > 0;
     const expectBeacon = this.options.expectBeacon ?? false;
     const totalBytes = appData.length;
-    let unsubscribe: () => Promise<void> = async () => undefined;
     try {
-      unsubscribe = await this.ble.subscribeStatus((frame) => this.onStatus(frame));
+      // Kept on the session so retire() can drop it; if retire() ran while subscribing,
+      // the next link access throws and `finally` drops it instead.
+      this.unsubscribeStatus = await this.link.subscribeStatus((frame) => this.onStatus(frame));
       // 1. Clear any stale session so SELECT_TARGET is accepted.
       this.progress("selecting", 0, 0);
-      await this.ble.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.Abort));
+      await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.Abort));
       const idle = await this.waitForStatus(
         (frame) => frame.state === ProxyState.Idle && frame.lastError === 0,
         5000,
@@ -278,7 +322,7 @@ export class DfuSession {
       //    (TTL > 0); if it is not,
       //    fail fast with the reason instead of hammering SELECT.
       const discovery = parseDiscovery(
-        await this.ble.readCharacteristic(GDFU_CHAR_UUIDS.discovery),
+        await this.link.readCharacteristic(GDFU_CHAR_UUIDS.discovery),
       );
       const live = discovery.find((entry) => entry.targetId === target.targetId);
       if (!live || live.ttlSeconds <= 0) {
@@ -290,7 +334,7 @@ export class DfuSession {
       let selected = false;
       for (let attempt = 0; attempt < 12 && !selected; attempt += 1) {
         this.throwIfCancelled();
-        await this.ble.writeCharacteristic(
+        await this.link.writeCharacteristic(
           GDFU_CHAR_UUIDS.command,
           encodeCommand(Command.SelectTarget, u32be(target.targetId)),
         );
@@ -316,7 +360,7 @@ export class DfuSession {
 
       // 3. START_DFU with Nordic start packet; target erases flash.
       this.progress("starting", 0, 0);
-      await this.ble.writeCharacteristic(
+      await this.link.writeCharacteristic(
         GDFU_CHAR_UUIDS.command,
         encodeCommand(Command.StartDfu, encodeStartPayload(totalBytes, sdSize, blSize)),
       );
@@ -330,7 +374,7 @@ export class DfuSession {
 
       // 4. INIT packet: first DATA write, with response, wait for confirm.
       this.progress("init", 0, 0);
-      await this.ble.writeCharacteristic(GDFU_CHAR_UUIDS.dataStream, toArrayBuffer(initData));
+      await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.dataStream, toArrayBuffer(initData));
       const initAck = await this.waitForStatus(
         (frame) => frame.confirmedBytes >= initData.byteLength,
         5000,
@@ -343,7 +387,7 @@ export class DfuSession {
       // 5. Stream chunks with the 8-chunk proxy flow window.
       let sentBytes = 0;
       let confirmed = baseConfirmed;
-      await this.ble.setWriteQueueEnabled(false);
+      await this.link.setWriteQueueEnabled(false);
       try {
         this.progress("streaming", baseConfirmed, 0);
         while (confirmed - baseConfirmed < totalBytes) {
@@ -356,7 +400,7 @@ export class DfuSession {
             const end = Math.min(sentBytes + CHUNK_SIZE, totalBytes);
             const chunk = alignChunk(appData.subarray(sentBytes, end));
             burst.push(
-              this.ble.writeCharacteristic(
+              this.link.writeCharacteristic(
                 GDFU_CHAR_UUIDS.dataStream,
                 toArrayBuffer(chunk),
                 true,
@@ -379,12 +423,12 @@ export class DfuSession {
           this.progress("streaming", confirmed, sentBytes);
         }
       } finally {
-        await this.ble.setWriteQueueEnabled(true);
+        await this.ble.setWriteQueueEnabled(true); // local transport setting, safe after retire
       }
 
       // 6. FINISH_DFU: CRC16 postvalidation and bank activation on target.
       this.progress("finishing", confirmed, sentBytes);
-      await this.ble.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(
+      await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(
         Command.FinishDfu,
         this.options.forceBootloader ? new Uint8Array([FINISH_FORCE_BOOTLOADER]).buffer : undefined,
       ));
@@ -417,7 +461,7 @@ export class DfuSession {
         this.throwIfCancelled();
         try {
           const entries = parseDiscovery(
-            await this.ble.readCharacteristic(GDFU_CHAR_UUIDS.discovery),
+            await this.link.readCharacteristic(GDFU_CHAR_UUIDS.discovery),
           );
           const beacon = entries.find(
             (entry) => entry.targetId === target.targetId && entry.ttlSeconds > 0,
@@ -443,7 +487,7 @@ export class DfuSession {
             );
           }
         } catch (error) {
-          if (error instanceof DfuFailure) {
+          if (error instanceof DfuFailure || error instanceof DfuRetiredError) {
             throw error;
           }
           // Transient GATT churn: keep polling; a dropped link must not fail a
@@ -463,12 +507,18 @@ export class DfuSession {
       this.progress("success", confirmed, sentBytes);
     } catch (error) {
       // Best-effort abort. A failed transfer must not leave proxy or target
-      // state active while the phone remains connected.
-      try {
-        await this.ble.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.Abort));
-        await this.waitForStatus((frame) => frame.state === ProxyState.Idle, 5000);
-      } catch {
-        // Proxy may be unreachable; disconnect recovery handles it.
+      // state active while the phone remains connected. A retired session skips it:
+      // the link may now carry another transfer.
+      if (!this.retired) {
+        try {
+          await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.Abort));
+          await this.waitForStatus((frame) => frame.state === ProxyState.Idle, 5000);
+        } catch {
+          // Proxy may be unreachable; disconnect recovery handles it.
+        }
+      }
+      if (this.retired) {
+        return;
       }
       if (error instanceof DfuCancelledError) {
         this.progress("cancelled", 0, 0);
@@ -477,11 +527,7 @@ export class DfuSession {
       this.progress("failed", 0, 0, error);
       throw error;
     } finally {
-      try {
-        await unsubscribe();
-      } catch {
-        // Disconnect may already have removed the notification subscription.
-      }
+      await this.releaseStatus();
       this.statusFrames = [];
       this.statusChanged = null;
     }
