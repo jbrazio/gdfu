@@ -19,9 +19,8 @@ import { useEffect, useRef, useState } from "react";
 import { CardTitle } from "@/components/CardTitle";
 import { formatSize } from "@/components/StorageManager";
 import type { DiscoveredTarget } from "@/lib/bluetooth";
-import type { DfuProgress } from "@/lib/dfu";
-import { sessionVerification } from "@/lib/compat";
-import { packageKind, splitFirmwareName, type FirmwareImage } from "@/lib/firmware";
+import { resultMessages, type DfuProgress } from "@/lib/dfu";
+import { splitFirmwareName, type FirmwareImage } from "@/lib/firmware";
 import { useErrorText, useT, type MessageKey } from "@/lib/i18n";
 
 const PHASE_LABEL: Record<DfuProgress["phase"], MessageKey> = {
@@ -145,9 +144,8 @@ export function DfuSection({
   const phase = progress?.phase ?? "idle";
   const finished = phase === "success" || phase === "unverified" || phase === "failed" || phase === "cancelled";
   const validating = phase === "finishing" || phase === "verifying";
-  const bootloaderPackage = image !== null && packageKind(image.manifest) !== "application";
-  // A GDFU bootloader beacons again after the update; OTAFIX or stock BLE never does.
-  const radioBootloader = image !== null && sessionVerification(image).expectBeacon;
+  // From the session, not `image`: the user can select the next file while the result is on screen.
+  const result = progress ? resultMessages(progress) : null;
   // Second confirmation, shown once the first (FINISH ACK) is in.
   const bootState =
     phase === "verifying" ? "pending"
@@ -216,7 +214,7 @@ export function DfuSection({
               state={bootState}
               label={
                 bootState === "pending" ? t("verifyBootPending")
-                : bootState === "ok" ? t(!bootloaderPackage ? "verifyBootOk" : radioBootloader ? "verifyBootBootloaderOk" : "verifyBootNoBeacon")
+                : bootState === "ok" && result ? t(result.bootOk)
                 : bootState === "unknown" ? t("verifyBootUnconfirmed")
                 : t("verifyBootFailed", { reason: errorText(progress?.error ?? sessionError) })
               }
@@ -224,9 +222,9 @@ export function DfuSection({
           </Stack>
         )}
         {active && <Alert severity="info" icon={false}>{t("keepNear")}</Alert>}
-        {phase === "success" && (
+        {phase === "success" && result && (
           <Alert severity="success">
-            {t(!bootloaderPackage ? "dfuSuccess" : radioBootloader ? "dfuSuccessBootloader" : "dfuSuccessBootloaderNoRadio")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
+            {t(result.success)} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
           </Alert>
         )}
         {phase === "unverified" && (
@@ -240,7 +238,7 @@ export function DfuSection({
         )}
 
         {active ? (
-          <Button variant="outlined" color="error" size="large" fullWidth startIcon={<CloseIcon />} onClick={onCancel} disabled={progress?.validated === true}>
+          <Button variant="outlined" color="error" size="large" fullWidth startIcon={<CloseIcon />} onClick={onCancel} disabled={phase === "finishing" || progress?.validated === true}>
             {t("cancelUpdate")}
           </Button>
         ) : phase === "success" || phase === "unverified" ? (

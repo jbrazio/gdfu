@@ -13,10 +13,11 @@ assert.doesNotMatch(targets, /<Chip/);
 // Bootloader updates are verified by the returning beacon only if the page tells the session so.
 assert.match(page, /\.\.\.sessionVerification\(image\)/);
 
-// A non-GDFU bootloader (OTAFIX) never beacons again: its success text must not promise a radio target.
+// The result text comes from the finished session (resultMessages, tested in dfu.test.ts), so
+// selecting another file cannot rewrite it. A non-GDFU bootloader (OTAFIX) gets its own text there.
 const dfuSection = readFileSync("components/DfuSection.tsx", "utf8");
-assert.match(dfuSection, /dfuSuccessBootloaderNoRadio/);
-assert.match(dfuSection, /verifyBootNoBeacon/);
+assert.match(dfuSection, /resultMessages\(progress\)/);
+assert.doesNotMatch(dfuSection, /packageKind\(image|sessionVerification\(image/);
 assert.match(dfuSection, /verifyBootUnconfirmed/);
 assert.match(dfuSection, /dfuUnverifiedBootloader/);
 assert.doesNotMatch(dfuSection, /errForcedUnverified/);

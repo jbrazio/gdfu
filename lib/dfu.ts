@@ -107,8 +107,29 @@ export interface DfuProgress {
   totalBytes: number;
   /** First confirmation: the target ACKed FINISH, so CRC16 (and marker, unless forced) passed in flash. */
   validated: boolean;
+  /**
+   * What this session flashes, fixed at its start. The result text uses these values, so it does
+   * not change when the user selects another file afterwards.
+   */
+  bootloaderUpdate: boolean;
+  /** The package carries a GDFU bootloader that must beacon again after the reboot. */
+  expectBeacon: boolean;
   /** Failure cause (AppError when known); render with useErrorText. */
   error: unknown;
+}
+
+/** Result text for a finished session. It reads only the session's own progress, never the selected file. */
+export function resultMessages(progress: Pick<DfuProgress, "bootloaderUpdate" | "expectBeacon">): {
+  bootOk: MessageKey;
+  success: MessageKey;
+} {
+  if (!progress.bootloaderUpdate) {
+    return { bootOk: "verifyBootOk", success: "dfuSuccess" };
+  }
+  // A GDFU bootloader beacons again after the update; OTAFIX or stock BLE never does.
+  return progress.expectBeacon
+    ? { bootOk: "verifyBootBootloaderOk", success: "dfuSuccessBootloader" }
+    : { bootOk: "verifyBootNoBeacon", success: "dfuSuccessBootloaderNoRadio" };
 }
 
 /** Protocol error code as a translatable message (dfuErr0–15). */
@@ -187,9 +208,15 @@ export class DfuSession {
   /** Set once the target ACKs FINISH; every later snapshot (success or failure) carries it. */
   private validated = false;
 
-  /** Stop the transfer. Ignored once the target has validated the image: there is nothing left to undo. */
+  /** Set just before FINISH is written; from then on the target may accept the image at any moment. */
+  private finishSent = false;
+
+  /**
+   * Stop the transfer. Ignored once FINISH is sent: the target can accept the image before its ACK
+   * arrives, and ABORT cannot undo that. To stop the reboot check on disconnect, use retire().
+   */
   cancel(): void {
-    if (!this.validated) {
+    if (!this.finishSent) {
       this.cancelled = true;
     }
   }
@@ -242,6 +269,8 @@ export class DfuSession {
       confirmedBytes,
       totalBytes: this.options.appData.length,
       validated: this.validated,
+      bootloaderUpdate: (this.options.sdSize ?? 0) > 0 || (this.options.blSize ?? 0) > 0,
+      expectBeacon: this.options.expectBeacon ?? false,
       error,
     });
   }
@@ -427,6 +456,10 @@ export class DfuSession {
       }
 
       // 6. FINISH_DFU: CRC16 postvalidation and bank activation on target.
+      // Last point where cancel applies. No await between the check and the flag, so a cancel
+      // either stops the session here or arrives after FINISH and is ignored.
+      this.throwIfCancelled();
+      this.finishSent = true;
       this.progress("finishing", confirmed, sentBytes);
       await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(
         Command.FinishDfu,

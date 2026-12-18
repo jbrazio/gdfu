@@ -30,6 +30,8 @@ All notable changes to this project are documented in this file. Format inspired
 - The BLE and FSK signal indicators now show four bars at -60 dBm or better. Before, they stopped at three.
 - An ESP32 proxy no longer loses its radio profile and TX power when its file storage cannot be read during connection. Before, the app could take it for a Companion Bootloader and switch it to 868 MHz.
 - Disconnecting while an update is being verified now stops that verification. Before, it could keep running and cancel the next update after you reconnected.
+- Cancel is now disabled while the target validates the image. Before, a late cancel could report "Update cancelled" although the target had accepted the new image.
+- The result of a finished update no longer changes when you select another file. Before, selecting firmware after a bootloader update could replace the reminder to reflash the firmware with a firmware success message.
 - A refused bootloader package now explains that it is not a GFSK build for the target, instead of reporting invalid image metadata.
 - Leaving the proxy storage screen no longer sometimes clears the proxy details, selected target or chosen firmware.
 - European Portuguese now uses the pre-Acordo spelling throughout ("actualização", "seleccione").
