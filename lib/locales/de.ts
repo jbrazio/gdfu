@@ -94,6 +94,8 @@ export const de: Record<MessageKey, string> = {
   proxyStorage: "Proxy-Speicher",
   storageBytes: "{used} von {total} belegt",
   manageStorage: "Speicher verwalten",
+  returnToFirmware: "Zur Firmware zurückkehren",
+  returnToFirmwareHelp: "Companion Bootloader verlassen und die Firmware dieses Funkgeräts starten. Die Verbindung wird getrennt.",
   targetsTitle: "Ziele",
   targetsHelp: "Wählen Sie das zu aktualisierende Gerät.",
   discoverTargets: "Ziele suchen",

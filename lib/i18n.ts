@@ -112,6 +112,8 @@ const enGB = {
   proxyStorage: "Proxy storage",
   storageBytes: "{used} of {total} used",
   manageStorage: "Manage storage",
+  returnToFirmware: "Return to firmware",
+  returnToFirmwareHelp: "Leave the Companion Bootloader and start this radio's firmware. The connection closes.",
   // targets
   targetsTitle: "Targets",
   targetsHelp: "Pick the device to update.",

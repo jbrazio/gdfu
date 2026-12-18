@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file. Format inspired
 - You can now flash a bootloader that is not a GDFU build, such as OTAFIX, over radio after confirming. The target loses radio DFU afterwards. This needs the matching proxy and bootloader updates.
 - ZephCore is a new firmware download source. It lists repeater builds only.
 - GDFU Bootloader is a new firmware download source. It lists repeater builds only, and only the SoftDevice packages (_s140) when a release has them, because the target refuses bootloader-only packages (_nosd) over radio. Loading a _nosd package explains that it is a USB serial update that keeps the firmware.
+- When connected to a Companion Bootloader, a Return to firmware button leaves the bootloader and starts the radio's own firmware, so you no longer have to reset the board. It is locked during an update and needs a Companion Bootloader with REBOOT_TO_APP support; older ones ignore it and stay in the bootloader.
 
 ### Changed
 
@@ -27,6 +28,7 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Fixed
 
+- In the browser, the proxy picker also finds proxies by their GDFU service, so a radio that macOS still knows under an older name (for example `SCAP_DFU`) now shows up.
 - The BLE and FSK signal indicators now show four bars at -60 dBm or better. Before, they stopped at three.
 - An ESP32 proxy no longer loses its radio profile and TX power when its file storage cannot be read during connection. Before, the app could take it for a Companion Bootloader and switch it to 868 MHz.
 - Disconnecting while an update is being verified now stops that verification. Before, it could keep running and cancel the next update after you reconnected.

@@ -6,6 +6,7 @@ import BluetoothIcon from "@mui/icons-material/Bluetooth";
 import BluetoothDisabledIcon from "@mui/icons-material/BluetoothDisabled";
 import BluetoothSearchingIcon from "@mui/icons-material/BluetoothSearching";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import RouterIcon from "@mui/icons-material/Router";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
@@ -44,6 +45,7 @@ import {
   type RadioConfig,
 } from "@/lib/bluetooth";
 import { PROFILE_LABEL, type GdfuBle } from "@/lib/bluetooth";
+import { Command, encodeCommand } from "@/lib/dfu";
 import { probeProxyStorage, type ProxyStorage } from "@/lib/proxyFiles";
 import { useErrorText, useT } from "@/lib/i18n";
 
@@ -95,6 +97,8 @@ export function ProxySection({
   const [rssi, setRssi] = useState<number | null>(null);
   // Set on connect; null for ESP32 proxies.
   const companionId = useRef<string | null>(null);
+  const [isCompanion, setIsCompanion] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (!isNativeBleRuntime() && typeof navigator !== "undefined" && !("bluetooth" in navigator)) {
@@ -122,6 +126,7 @@ export function ProxySection({
     // known to be absent: an inconclusive probe may be an ESP32, which would persist the change.
     const radioId = companionRadioId(client.proxyName, storageProbe.hasStorage !== false);
     companionId.current = radioId;
+    setIsCompanion(radioId !== null);
     if (radioId && parsedConfig) {
       const profile = companionStartupProfile(
         localStorage.getItem(PROFILE_KEY + radioId),
@@ -157,6 +162,8 @@ export function ProxySection({
       setConfig(null);
       setRssi(null);
       companionId.current = null;
+      setIsCompanion(false);
+      setLeaving(false);
       onStorage(null);
       onRadioConfig(null);
     }
@@ -212,6 +219,24 @@ export function ProxySection({
     },
     [ble, onRadioConfig],
   );
+
+  // The Companion Bootloader refuses this with BUSY during an update, so the button is locked then too.
+  // It closes the link 100 ms after the write and resets; disconnecting here first keeps that quiet.
+  const returnToFirmware = useCallback(async () => {
+    setConfigError(null);
+    const client = ble.current;
+    if (!client?.isConnected) {
+      return;
+    }
+    setLeaving(true);
+    try {
+      await client.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.RebootToApp));
+      await onDisconnect();
+    } catch (error) {
+      setLeaving(false);
+      setConfigError(error);
+    }
+  }, [ble, onDisconnect]);
 
   const profiles = [1, 2, 3].filter((profile) => !caps || (caps.profilesMask & (1 << (profile - 1))) !== 0);
 
@@ -364,6 +389,21 @@ export function ProxySection({
                   value={storage.totalBytes > 0 ? (storage.usedBytes / storage.totalBytes) * 100 : 0}
                   sx={{ height: 6, borderRadius: 3 }}
                 />
+              </Stack>
+            )}
+            {isCompanion && (
+              <Stack spacing={0.75}>
+                <Button
+                  variant="outlined"
+                  startIcon={<RestartAltIcon />}
+                  onClick={() => void returnToFirmware()}
+                  disabled={locked || leaving}
+                >
+                  {t("returnToFirmware")}
+                </Button>
+                <Typography variant="caption" color="text.secondary">
+                  {t("returnToFirmwareHelp")}
+                </Typography>
               </Stack>
             )}
             {configError != null && <Alert severity="error">{errorText(configError)}</Alert>}
