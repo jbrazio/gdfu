@@ -94,6 +94,8 @@ export const zhHans: Record<MessageKey, string> = {
   proxyStorage: "Proxy 存储",
   storageBytes: "已使用 {used} / {total}",
   manageStorage: "管理存储",
+  returnToFirmware: "返回固件",
+  returnToFirmwareHelp: "退出 Companion Bootloader 并启动此无线电的固件。连接将断开。",
   targetsTitle: "目标",
   targetsHelp: "选择要更新的设备。",
   discoverTargets: "发现目标",

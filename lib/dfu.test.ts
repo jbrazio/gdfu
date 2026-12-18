@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DfuSession, encodeStartPayload, errorText, startErrorText, type DfuProgress } from "./dfu";
+import { Command, DfuSession, encodeCommand, encodeStartPayload, errorText, startErrorText, type DfuProgress } from "./dfu";
 import { translate } from "./i18n";
 import { GDFU_CHAR_UUIDS, ProxyState, type GdfuBle, type ProxyStatusFrame } from "./bluetooth";
 
@@ -568,4 +568,8 @@ test("forced bootloader downgrade succeeds without a GFSK beacon and fails if on
       await run;
     }
   }
+});
+
+test("REBOOT_TO_APP is opcode 6 with no payload, as the Companion Bootloader expects", () => {
+  assert.deepEqual([...new Uint8Array(encodeCommand(Command.RebootToApp))], [0x06]);
 });

@@ -94,6 +94,8 @@ export const ko: Record<MessageKey, string> = {
   proxyStorage: "Proxy 저장소",
   storageBytes: "{total} 중 {used} 사용",
   manageStorage: "저장소 관리",
+  returnToFirmware: "펌웨어로 돌아가기",
+  returnToFirmwareHelp: "Companion Bootloader를 종료하고 이 무선 장치의 펌웨어를 시작합니다. 연결이 종료됩니다.",
   targetsTitle: "대상",
   targetsHelp: "업데이트할 기기를 선택하십시오.",
   discoverTargets: "대상 검색",

@@ -94,6 +94,8 @@ export const ptPT: Record<MessageKey, string> = {
   proxyStorage: "Armazenamento do proxy",
   storageBytes: "{used} de {total} usados",
   manageStorage: "Gerir armazenamento",
+  returnToFirmware: "Regressar ao firmware",
+  returnToFirmwareHelp: "Sair do Companion Bootloader e iniciar o firmware deste rádio. A ligação é encerrada.",
   targetsTitle: "Alvos",
   targetsHelp: "Escolha o dispositivo a actualizar.",
   discoverTargets: "Descobrir alvos",
