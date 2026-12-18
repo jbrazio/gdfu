@@ -44,7 +44,7 @@ import {
   type RadioConfig,
 } from "@/lib/bluetooth";
 import { PROFILE_LABEL, type GdfuBle } from "@/lib/bluetooth";
-import { getProxyStorageIfSupported, type ProxyStorage } from "@/lib/proxyFiles";
+import { probeProxyStorage, type ProxyStorage } from "@/lib/proxyFiles";
 import { useErrorText, useT } from "@/lib/i18n";
 
 const PROFILE_KEY = "gdfu.companionProfile.";
@@ -107,19 +107,20 @@ export function ProxySection({
     if (!client?.isConnected) {
       return;
     }
-    const [capsRaw, releaseRaw, configRaw, supportedStorage] = await Promise.all([
+    const [capsRaw, releaseRaw, configRaw, storageProbe] = await Promise.all([
       client.readCharacteristic(GDFU_CHAR_UUIDS.versionCaps),
       client.readCharacteristic(GDFU_CHAR_UUIDS.release).catch(() => null),
       client.readCharacteristic(GDFU_CHAR_UUIDS.radioConfig),
-      getProxyStorageIfSupported(client),
+      probeProxyStorage(client),
     ]);
-    onStorage(supportedStorage);
+    onStorage(storageProbe.storage);
     const parsedCaps = parseVersionCaps(capsRaw);
     let parsedConfig = parseRadioConfig(configRaw);
     // The ESP32 proxy reports the profile and TX power it keeps in NVS. The Companion Bootloader
     // always boots on 433 MHz with its default TX power, so restore the last profile and TX power
-    // used with this radio, or 868 MHz and the boot TX power the first time.
-    const radioId = companionRadioId(client.proxyName, supportedStorage !== null);
+    // used with this radio, or 868 MHz and the boot TX power the first time. Only when storage is
+    // known to be absent: an inconclusive probe may be an ESP32, which would persist the change.
+    const radioId = companionRadioId(client.proxyName, storageProbe.hasStorage !== false);
     companionId.current = radioId;
     if (radioId && parsedConfig) {
       const profile = companionStartupProfile(

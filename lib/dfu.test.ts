@@ -331,6 +331,62 @@ test("cancel after FINISH is acknowledged does not abort the reboot check", asyn
   assert.equal(commands.lastIndexOf(3) < commands.indexOf(5), true, "no ABORT after FINISH (the first ABORT is the pre-session reset)");
 });
 
+const commandsOf = (ble: FakeBle, from = 0) =>
+  ble.writes.slice(from).filter((write) => write.uuid === GDFU_CHAR_UUIDS.command).map((write) => write.bytes[0]);
+
+test("a session retired during verification never sends ABORT, even past its deadline", async () => {
+  const ble = new FakeBle();
+  let discoveryReads = 0;
+  ble.readCharacteristic = async () => (discoveryReads++ === 0 ? liveDiscovery() : emptyDiscovery());
+  const phases: DfuProgress[] = [];
+  let writesAtRetire = -1;
+  const session = new DfuSession(ble as unknown as GdfuBle, {
+    // A bootloader that never beacons again would fail with errBootloaderNotBack and ABORT.
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, bootVerifyTimeoutMs: 100,
+    onProgress: (value) => {
+      phases.push(value);
+      if (value.phase === "verifying") {
+        writesAtRetire = ble.writes.length;
+        session.retire(); // disconnect while verifying
+      }
+    },
+  });
+  await session.run(); // resolves quietly instead of rejecting with errBootloaderNotBack
+  const readsAtEnd = discoveryReads;
+  await new Promise((resolve) => setTimeout(resolve, 250)); // well past the old verify deadline
+  assert.equal(phases.at(-1)?.phase, "verifying", "no progress after retire");
+  assert.deepEqual(commandsOf(ble, writesAtRetire), [], "no command after retire");
+  assert.equal(discoveryReads, readsAtEnd, "no discovery polling after retire");
+});
+
+test("a retired session cannot abort a new transfer on the reused BLE object", async () => {
+  // Capacitor keeps one GdfuBle across disconnect/reconnect; the target keeps beaconing, so the
+  // old application session would see errBootFallback and ABORT on its first verify poll.
+  const ble = new FakeBle();
+  ble.readCharacteristic = async () => liveDiscovery();
+  const old = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, bootVerifyTimeoutMs: 1000,
+    onProgress: (value) => {
+      if (value.phase === "verifying") {
+        old.retire();
+      }
+    },
+  });
+  const oldRun = old.run();
+  while (!ble.writes.some((write) => write.bytes[0] === 5)) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  const writesAtNew = ble.writes.length;
+  const phases: DfuProgress[] = [];
+  await new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, bootVerifyTimeoutMs: 150,
+    onProgress: (value) => phases.push(value),
+  }).run();
+  await oldRun;
+  assert.equal(phases.at(-1)?.phase, "success");
+  assert.deepEqual(commandsOf(ble, writesAtNew), [3, 1, 2, 5], "only the new session's own ABORT, SELECT, START, FINISH");
+});
+
 test("encodeStartPayload sets SoftDevice/bootloader mode and sizes", () => {
   const view = new DataView(encodeStartPayload(0, 151016, 39000));
   assert.equal(view.getUint8(0), 0x03);

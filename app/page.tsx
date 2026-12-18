@@ -135,7 +135,9 @@ export default function Home() {
   // Targets, firmware and update only; the proxy link and its details stay.
   const resetTargets = useCallback((): void => {
     stopDiscovery();
-    sessionRef.current?.cancel();
+    // Retire, not cancel: a session past FINISH ignores cancel, and its verification must not
+    // send ABORT over a reconnected link that reuses this BLE object.
+    sessionRef.current?.retire();
     sessionRef.current = null;
     setTargets([]);
     setSelectedTarget(null);
