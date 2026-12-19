@@ -135,6 +135,14 @@ assert.equal(companionStartupProfile("3", all), 3);
 assert.equal(companionStartupProfile(null, all), 2);
 assert.equal(companionStartupProfile("junk", all), 2);
 assert.equal(companionStartupProfile("3", (p) => p !== 3), 2);
+// Proxy profile masks: the fallback must be in the supported set too.
+const mask = (bits: number) => (p: number) => (bits & (1 << (p - 1))) !== 0;
+assert.equal(companionStartupProfile(null, mask(0b111)), 2, "mask 0x07 keeps 868 MHz");
+assert.equal(companionStartupProfile("1", mask(0b101)), 1, "a supported saved profile is kept");
+assert.equal(companionStartupProfile(null, mask(0b101)), 1, "no 868 MHz: 433 MHz");
+assert.equal(companionStartupProfile("2", mask(0b100)), 3, "unsupported saved profile, only 915 MHz left");
+assert.equal(companionStartupProfile(null, mask(0)), null, "empty mask: no profile write");
+assert.equal(companionStartupProfile("2", mask(0)), null);
 assert.equal(companionStartupTxPower("17"), 17);
 assert.equal(companionStartupTxPower("10"), 10);
 assert.equal(companionStartupTxPower("22"), 22);

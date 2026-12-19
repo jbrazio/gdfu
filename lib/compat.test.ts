@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import type { DiscoveredTarget } from "./bluetooth";
-import { bootloaderKeepsRadioDfu, checkCompatibility, firmwareBoards, forceFinish, readBootloaderMarker, sessionVerification } from "./compat";
+import type { DiscoveredTarget, RadioConfig } from "./bluetooth";
+import { bootloaderKeepsRadioDfu, checkCompatibility, firmwareBoards, forceFinish, readBootloaderMarker, sessionVerification, updateBlocker } from "./compat";
 import type { DfuManifest, FirmwareImage } from "./firmware";
 
 // Firmware packages carry no board metadata; the file name is all there is.
@@ -109,3 +109,22 @@ assert.equal(forceFinish(image("heltec_t114_repeater-2026.12.3_433_s140_7.3.0.zi
 assert.equal(forceFinish(image("otafix_s140.zip", 32, 32), { status: "unknown" }), true, "non-GDFU bootloader: downgrade");
 assert.equal(forceFinish(image("SenseCap_Solar_repeater-2026.9.2-lusofw-6ad664c.zip", 0, 0), { status: "mismatch", reason: "board", expected: "SenseCAP Solar P1", actual: "Heltec T114" }), false, "firmware mismatch is not forced");
 assert.equal(forceFinish(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0), { status: "match" }), false);
+
+// Update blockers: a USB-only package (bootloader without SoftDevice) is blocked with or without a target.
+{
+  const nosd = image("heltec_t114_repeater-2026.12.3_433_nosd.zip", 0, 48);
+  const firmware = image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0);
+  const s140 = image("heltec_t114_repeater-2026.12.3_433_s140_7.3.0.zip", 32, 32, "GDFU-RF:b1:p1");
+  const radio: RadioConfig = { profile: 1, freqHz: 433175000, txPowerDbm: 10, bitrateBps: 0, deviationHz: 0, rxBwHz: 0 };
+  const usbOnly = { key: "errBootloaderOnlyUsb" };
+  assert.deepEqual(updateBlocker(nosd, null, null), usbOnly, "no target selected yet");
+  assert.deepEqual(updateBlocker(nosd, target(1), radio), usbOnly, "target selected");
+  assert.deepEqual(updateBlocker(nosd, { ...target(1), ttlSeconds: 0 }, radio), usbOnly, "the package reason comes first");
+  assert.equal(updateBlocker(firmware, null, null), null, "OTA packages keep the checklist");
+  assert.equal(updateBlocker(s140, null, radio), null);
+  assert.equal(updateBlocker(null, null, null), null);
+  assert.equal(updateBlocker(firmware, target(1), radio), null);
+  assert.deepEqual(updateBlocker(firmware, { ...target(1), ttlSeconds: 0 }, radio), { key: "targetExpired" });
+  assert.deepEqual(updateBlocker(s140, target(1, 2), radio), { key: "profileMismatch", params: { target: 2, proxy: 1 } });
+  console.log("updateBlocker tests passed");
+}
