@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DfuSession, encodeStartPayload, errorText, startErrorText, type DfuProgress } from "./dfu";
+import { DfuSession, encodeStartPayload, errorText, resultMessages, startErrorText, type DfuProgress } from "./dfu";
 import { translate } from "./i18n";
 import { GDFU_CHAR_UUIDS, ProxyState, type GdfuBle, type ProxyStatusFrame } from "./bluetooth";
 
@@ -385,6 +385,76 @@ test("a retired session cannot abort a new transfer on the reused BLE object", a
   await oldRun;
   assert.equal(phases.at(-1)?.phase, "success");
   assert.deepEqual(commandsOf(ble, writesAtNew), [3, 1, 2, 5], "only the new session's own ABORT, SELECT, START, FINISH");
+});
+
+/** Calls `onFinish` right after FINISH is written, before the proxy's IDLE acknowledgement is handled. */
+class FinishHookBle extends FakeBle {
+  onFinish: () => void = () => undefined;
+  async writeCharacteristic(uuid: string, value: ArrayBuffer, withoutResponse = false): Promise<void> {
+    await super.writeCharacteristic(uuid, value, withoutResponse);
+    if (uuid === GDFU_CHAR_UUIDS.command && new Uint8Array(value)[0] === 5) {
+      this.onFinish();
+    }
+  }
+}
+
+test("cancel at the FINISH acknowledgement boundary never reports an accepted image as cancelled", async () => {
+  const ble = new FinishHookBle();
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  const phases: DfuProgress[] = [];
+  const session = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, bootVerifyTimeoutMs: 50, onProgress: (value) => phases.push(value),
+  });
+  ble.onFinish = () => session.cancel(); // the IDLE ACK is already queued
+  await session.run();
+  assert.equal(phases.at(-1)?.phase, "success");
+  assert.ok(!phases.some((value) => value.phase === "cancelled"));
+  const commands = commandsOf(ble);
+  assert.equal(commands.lastIndexOf(3), 0, "no ABORT after the pre-session reset");
+});
+
+test("cancel before FINISH still stops the transfer without sending FINISH", async () => {
+  const ble = new FakeBle();
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  const phases: DfuProgress[] = [];
+  const session = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, bootVerifyTimeoutMs: 50,
+    onProgress: (value) => {
+      phases.push(value);
+      if (value.phase === "streaming" && value.confirmedBytes > 4) {
+        session.cancel(); // last chunk confirmed, FINISH not written yet
+      }
+    },
+  });
+  await session.run();
+  assert.equal(phases.at(-1)?.phase, "cancelled");
+  assert.equal(phases.at(-1)?.validated, false);
+  const commands = commandsOf(ble);
+  assert.ok(!commands.includes(5), "no FINISH");
+  assert.equal(commands.at(-1), 3, "ABORT clears the open session");
+});
+
+test("progress carries the session's package kind for the result text", async () => {
+  const runKind = async (options: { sdSize?: number; blSize?: number; expectBeacon?: boolean }) => {
+    const ble = new FakeBle();
+    discoveryAfterSelection(options.expectBeacon ? liveDiscovery : emptyDiscovery)(ble);
+    const phases: DfuProgress[] = [];
+    await new DfuSession(ble as unknown as GdfuBle, {
+      target, initData, appData, bootVerifyTimeoutMs: 50, ...options, onProgress: (value) => phases.push(value),
+    }).run();
+    assert.equal(phases.at(-1)?.phase, "success");
+    return resultMessages(phases.at(-1)!);
+  };
+  // Firmware first, then the next session flashes a GDFU bootloader: each result follows its own session.
+  assert.deepEqual(await runKind({}), { bootOk: "verifyBootOk", success: "dfuSuccess" });
+  assert.deepEqual(await runKind({ sdSize: 128, blSize: 64, expectBeacon: true }), {
+    bootOk: "verifyBootBootloaderOk",
+    success: "dfuSuccessBootloader",
+  });
+  assert.deepEqual(await runKind({ sdSize: 128, blSize: 64, expectBeacon: false }), {
+    bootOk: "verifyBootNoBeacon",
+    success: "dfuSuccessBootloaderNoRadio",
+  });
 });
 
 test("encodeStartPayload sets SoftDevice/bootloader mode and sizes", () => {
