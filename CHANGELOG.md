@@ -32,11 +32,12 @@ All notable changes to this project are documented in this file. Format inspired
 - Disconnecting while an update is being verified now stops that verification. Before, it could keep running and cancel the next update after you reconnected.
 - Cancel is now disabled while the target validates the image. Before, a late cancel could report "Update cancelled" although the target had accepted the new image.
 - The result of a finished update no longer changes when you select another file. Before, selecting firmware after a bootloader update could replace the reminder to reflash the firmware with a firmware success message.
+- Selecting a bootloader-only package (_nosd) now shows straight away that it is a USB-only update. Before, the warning appeared only after you selected a target.
 - A refused bootloader package now explains that it is not a GFSK build for the target, instead of reporting invalid image metadata.
 - Leaving the proxy storage screen no longer sometimes clears the proxy details, selected target or chosen firmware.
 - European Portuguese now uses the pre-Acordo spelling throughout ("actualização", "seleccione").
 - If the proxy link drops while the app is in the background, the app now shows it as disconnected instead of reporting "Not connected to device" on retry.
-- Disconnecting from the proxy now clears the target list, chosen firmware and update progress.
+- Disconnecting from the proxy now clears the target list, chosen firmware and update progress. If the link drops by itself, the app keeps the chosen firmware, so you only need to reconnect.
 
 ## [2026.12.52] - 2026-12-08
 

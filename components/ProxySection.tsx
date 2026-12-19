@@ -128,7 +128,7 @@ export function ProxySection({
         (p) => !parsedCaps || (parsedCaps.profilesMask & (1 << (p - 1))) !== 0,
       );
       try {
-        if (profile !== parsedConfig.profile) {
+        if (profile !== null && profile !== parsedConfig.profile) {
           await client.writeCharacteristic(GDFU_CHAR_UUIDS.radioConfig, encodeRadioConfig({ ...parsedConfig, profile }));
           parsedConfig = parseRadioConfig(await client.readCharacteristic(GDFU_CHAR_UUIDS.radioConfig));
         }

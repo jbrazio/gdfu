@@ -169,10 +169,16 @@ export function companionRadioId(name: string | null | undefined, hasFileStorage
   return /^GDFU 0x([0-9A-F]{7}|[0-9A-F]{12})$/i.exec(name ?? "")?.[1].toUpperCase() ?? null;
 }
 
-/** The Companion Bootloader always boots on 433 MHz. Pick the last profile used, else 868 MHz. */
-export function companionStartupProfile(saved: string | null, supported: (profile: number) => boolean): number {
+/**
+ * The Companion Bootloader always boots on 433 MHz. Pick the last profile used, else 868 MHz, else
+ * the first supported of 433 and 915 MHz. Null when the proxy supports none, so the app writes nothing.
+ */
+export function companionStartupProfile(saved: string | null, supported: (profile: number) => boolean): number | null {
   const profile = Number(saved);
-  return [1, 2, 3].includes(profile) && supported(profile) ? profile : 2;
+  if ([1, 2, 3].includes(profile) && supported(profile)) {
+    return profile;
+  }
+  return [2, 1, 3].find(supported) ?? null;
 }
 
 /** TX power range the proxy firmware accepts, in dBm. */

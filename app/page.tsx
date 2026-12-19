@@ -32,7 +32,6 @@ import {
   fixNativeBleReadiness,
   getNativeBleReadiness,
   isNativeBleRuntime,
-  isTargetProfileCompatible,
   parseDiscovery,
   type DiscoveredProxy,
   type DiscoveredTarget,
@@ -40,10 +39,11 @@ import {
   type RadioConfig,
 } from "@/lib/bluetooth";
 import { DfuSession, type DfuProgress } from "@/lib/dfu";
-import { bootloaderKeepsRadioDfu, checkCompatibility, forceFinish, sessionVerification } from "@/lib/compat";
-import { packageKind, type FirmwareImage } from "@/lib/firmware";
+import { bootloaderKeepsRadioDfu, checkCompatibility, forceFinish, sessionVerification, updateBlocker } from "@/lib/compat";
+import type { FirmwareImage } from "@/lib/firmware";
 import type { ProxyStorage } from "@/lib/proxyFiles";
 import { AppError, useT } from "@/lib/i18n";
+import { resetScope, type ResetCause } from "@/lib/reset";
 import { theme } from "@/theme";
 
 export default function Home() {
@@ -62,6 +62,7 @@ export default function Home() {
   const [scanningProxies, setScanningProxies] = useState(false);
   const [proxyError, setProxyError] = useState<unknown>(null);
   const [resetKey, setResetKey] = useState(0);
+  const [firmwareKey, setFirmwareKey] = useState(0);
   const [view, setView] = useState<"main" | "storage">("main");
   const [proxyStorage, setProxyStorage] = useState<ProxyStorage | null>(null);
 
@@ -131,9 +132,10 @@ export default function Home() {
     }
   }, [nativeBleStatus]);
 
-  // Fresh start for everything below the proxy card (scan/connect clicks).
-  // Targets, firmware and update only; the proxy link and its details stay.
-  const resetTargets = useCallback((): void => {
+  // Fresh start below the proxy card. resetScope decides whether the firmware choice and the
+  // proxy details go too.
+  const reset = useCallback((cause: ResetCause): void => {
+    const scope = resetScope(cause);
     stopDiscovery();
     // Retire, not cancel: a session past FINISH ignores cancel, and its verification must not
     // send ABORT over a reconnected link that reuses this BLE object.
@@ -141,26 +143,27 @@ export default function Home() {
     sessionRef.current = null;
     setTargets([]);
     setSelectedTarget(null);
-    setImage(null);
     setProgress(null);
     setSessionError(null);
-    setResetKey((key) => key + 1); // remounts firmware/DFU cards, dropping their local state
+    setResetKey((key) => key + 1); // remounts the DFU card, dropping its local state
+    if (scope.image) {
+      setImage(null);
+      setFirmwareKey((key) => key + 1); // remounts the firmware card too
+    }
+    if (scope.proxy) {
+      setRadioConfig(null);
+      setProxyStorage(null);
+      setProxyError(null);
+      setView("main");
+    }
   }, [stopDiscovery]);
-
-  const resetSession = useCallback((): void => {
-    resetTargets();
-    setRadioConfig(null);
-    setProxyStorage(null);
-    setProxyError(null);
-    setView("main");
-  }, [resetTargets]);
 
   const createBle = useCallback((): GdfuBle => {
     const ble = new GdfuBle({
       onConnectionChanged: setConnection,
       onStatus: (frame) => frame.ackRssi !== null && setAckRssi(frame.ackRssi),
       onUnexpectedDisconnect: () => {
-        resetSession();
+        reset("linkLost");
         setProxies([]);
         setScanningProxies(false);
         setProxyError(new AppError("proxyDisconnected"));
@@ -168,7 +171,7 @@ export default function Home() {
     });
     bleRef.current = ble;
     return ble;
-  }, [resetSession]);
+  }, [reset]);
 
   const stopProxyScan = useCallback(async (): Promise<void> => {
     if (proxyScanTimeout.current) {
@@ -180,14 +183,14 @@ export default function Home() {
   }, []);
 
   const handleConnect = useCallback(async () => {
-    resetSession();
+    reset("connect");
     const ble = createBle();
     await ble.requestAndConnect();
-  }, [createBle, resetSession]);
+  }, [createBle, reset]);
 
   const handleScanProxies = useCallback(async (): Promise<void> => {
     const ble = bleRef.current ?? createBle();
-    resetSession();
+    reset("scan");
     setProxies([]);
     setScanningProxies(true);
     try {
@@ -197,7 +200,7 @@ export default function Home() {
       setScanningProxies(false);
       setProxyError(error);
     }
-  }, [createBle, resetSession, stopProxyScan]);
+  }, [createBle, reset, stopProxyScan]);
 
   const handleSelectProxy = useCallback(async (deviceId: string): Promise<void> => {
     const ble = bleRef.current;
@@ -216,11 +219,11 @@ export default function Home() {
   useEffect(() => () => void stopProxyScan(), [stopProxyScan]);
 
   const handleDisconnect = useCallback(async () => {
-    resetSession();
+    reset("disconnect");
     setProxies([]);
     await stopProxyScan();
     await bleRef.current?.disconnect();
-  }, [resetSession, stopProxyScan]);
+  }, [reset, stopProxyScan]);
 
   const startDiscovery = useCallback((): void => {
     const ble = bleRef.current;
@@ -307,25 +310,10 @@ export default function Home() {
     : null;
   useEffect(() => setProxyStatus({ fskRssi }), [fskRssi, setProxyStatus]);
 
-  // DFU is blocked when the selected target went stale (TTL expired) or the
-  // selected target band differs from the proxy's active profile. The proxy
-  // enforces both again over RF.
+  // Shown as soon as the reason is known; a USB-only package needs no target (see updateBlocker).
   const incompatibility = useMemo(() => {
-    if (!selectedTarget) {
-      return null;
-    }
-    if (selectedTarget.ttlSeconds <= 0) {
-      return t("targetExpired");
-    }
-    if (radioConfig && !isTargetProfileCompatible(selectedTarget, radioConfig)) {
-      return t("profileMismatch", { target: selectedTarget.profile, proxy: radioConfig.profile });
-    }
-    // A bootloader without its SoftDevice is staged after the firmware for USB; over radio
-    // the target validates at bank 0 (2026.12.2/12.3 NACK 15 at FINISH, later builds NACK 8 at START).
-    if (image && packageKind(image.manifest) === "bootloader") {
-      return t("errBootloaderOnlyUsb");
-    }
-    return null;
+    const blocker = updateBlocker(image, selectedTarget, radioConfig);
+    return blocker ? t(blocker.key, blocker.params) : null;
   }, [image, radioConfig, selectedTarget, t]);
 
   // Warn before closing/reloading during an active update (web); the
@@ -423,7 +411,7 @@ export default function Home() {
           onSelect={setSelectedTarget}
           onStartDiscovery={startDiscovery}
         />
-        <FirmwareSection key={`fw-${resetKey}`} image={image} onImage={setImage} disabled={dfuActive} />
+        <FirmwareSection key={`fw-${firmwareKey}`} image={image} onImage={setImage} disabled={dfuActive} />
         <DfuSection
           key={`dfu-${resetKey}`}
           canStart={canStart}
@@ -436,7 +424,7 @@ export default function Home() {
           incompatibility={incompatibility}
           onStart={handleStartDfu}
           onCancel={handleCancelDfu}
-          onFlashAnother={resetTargets}
+          onFlashAnother={() => reset("flashAnother")}
         />
         <Typography component="footer" variant="caption" color="text.secondary" align="center">
           {t("version", { version: process.env.NEXT_PUBLIC_RELEASE_VERSION ?? "unknown" })}
