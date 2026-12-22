@@ -114,6 +114,7 @@ const enGB = {
   manageStorage: "Manage storage",
   returnToFirmware: "Return to firmware",
   returnToFirmwareHelp: "Leave the Companion Bootloader and start this radio's firmware. The connection closes.",
+  returnToFirmwareNotLeft: "The Companion Bootloader did not restart. It may be too old for this command, or busy with an update. Reset the board instead.",
   // targets
   targetsTitle: "Targets",
   targetsHelp: "Pick the device to update.",

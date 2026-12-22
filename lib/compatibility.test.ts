@@ -18,6 +18,7 @@ import {
   GDFU_SERVICE_UUID,
   type DiscoveredTarget,
   type RadioConfig,
+  waitUntilDisconnected,
 } from "./bluetooth";
 
 const target: DiscoveredTarget = {
@@ -152,3 +153,18 @@ assert.equal(companionStartupTxPower("junk"), null);
 assert.equal(companionStartupTxPower("9"), null, "below the proxy's range");
 assert.equal(companionStartupTxPower("23"), null, "above the proxy's range");
 assert.equal(companionStartupTxPower("12.5"), null);
+
+// waitUntilDisconnected: true when the link drops, false at the timeout.
+void (async () => {
+  let connected = true;
+  let slept = 0;
+  const sleep = async (ms: number) => {
+    slept += ms;
+    if (slept >= 300) connected = false;
+  };
+  assert.equal(await waitUntilDisconnected(() => connected, 1500, sleep), true);
+  assert.equal(slept, 300);
+  slept = 0;
+  assert.equal(await waitUntilDisconnected(() => true, 1500, sleep), false);
+  assert.equal(slept, 1500);
+})();

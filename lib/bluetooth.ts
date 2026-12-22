@@ -234,6 +234,8 @@ export interface BleTransport {
   isConnected: boolean;
   connect(): Promise<void>;
   disconnect(): Promise<void>;
+  /** Treat the next device-initiated disconnect as expected, or stop doing so. */
+  expectDisconnect(expected: boolean): void;
   read(uuid: string): Promise<DataView>;
   write(uuid: string, value: ArrayBuffer, withoutResponse: boolean): Promise<void>;
   readRssi(): Promise<number | null>;
@@ -327,6 +329,22 @@ export function shouldReportDisconnect(unexpected: boolean): boolean {
   return unexpected;
 }
 
+/** Resolves true as soon as `isConnected()` turns false, false when `timeoutMs` passes first. */
+export async function waitUntilDisconnected(
+  isConnected: () => boolean,
+  timeoutMs: number,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  stepMs = 100,
+): Promise<boolean> {
+  for (let waited = 0; isConnected(); waited += stepMs) {
+    if (waited >= timeoutMs) {
+      return false;
+    }
+    await sleep(stepMs);
+  }
+  return true;
+}
+
 export interface DiscoveredProxy {
   deviceId: string;
   name: string;
@@ -402,6 +420,10 @@ export class WebBluetoothTransport implements BleTransport {
       this.events.onConnectionChanged("disconnected");
       throw error;
     }
+  }
+
+  expectDisconnect(expected: boolean): void {
+    this.disconnectExpected = expected;
   }
 
   async disconnect(): Promise<void> {
@@ -522,6 +544,10 @@ export class CapacitorBleTransport implements BleTransport {
       this.events.onConnectionChanged("disconnected");
       throw error;
     }
+  }
+
+  expectDisconnect(expected: boolean): void {
+    this.disconnectExpected = expected;
   }
 
   async disconnect(): Promise<void> {
@@ -666,6 +692,10 @@ export class GdfuBle {
 
   async disconnect(): Promise<void> {
     await this.transport.disconnect();
+  }
+
+  expectDisconnect(expected: boolean): void {
+    this.transport.expectDisconnect(expected);
   }
 
   async scanProxies(onResult: (proxies: DiscoveredProxy[]) => void): Promise<void> {
