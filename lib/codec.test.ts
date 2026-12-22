@@ -4,6 +4,7 @@
  */
 
 import assert from "node:assert/strict";
+import vectors from "../tests/test-vectors.json";
 import { crc16Nordic } from "./firmware";
 import { parseStatus } from "./bluetooth";
 
@@ -25,6 +26,7 @@ const MAGIC = [0x47, 0x44, 0x46, 0x55]; // "GDFU"
 export interface GdfuFrame {
   packetType: number;
   profile: number;
+  flags: number;
   targetId: number;
   sessionId: bigint;
   sequence: number;
@@ -50,7 +52,7 @@ export function encodeFrame(frame: GdfuFrame): Uint8Array {
   view.setUint8(4, 1); // version
   view.setUint8(5, frame.packetType);
   view.setUint8(6, frame.profile);
-  view.setUint8(7, 0); // flags
+  view.setUint8(7, frame.flags);
   view.setUint32(8, frame.targetId, false);
   view.setBigUint64(12, frame.sessionId, false);
   view.setUint32(20, frame.sequence, false);
@@ -74,7 +76,7 @@ export function decodeFrame(raw: Uint8Array): GdfuFrame {
     assert.equal(raw[i], MAGIC[i], "bad magic");
   }
   assert.equal(view.getUint8(4), 1, "unsupported version");
-  assert.equal(view.getUint8(7), 0, "unsupported flags");
+  assert.equal(view.getUint8(7) & ~0x01, 0, "unsupported flags");
   const length = view.getUint16(28, false);
   assert.equal(raw.length, HEADER_SIZE + length + CRC_SIZE, "length mismatch");
   const expected = view.getUint32(HEADER_SIZE + length, false);
@@ -82,6 +84,7 @@ export function decodeFrame(raw: Uint8Array): GdfuFrame {
   return {
     packetType: view.getUint8(5),
     profile: view.getUint8(6),
+    flags: view.getUint8(7),
     targetId: view.getUint32(8, false),
     sessionId: view.getBigUint64(12, false),
     sequence: view.getUint32(20, false),
@@ -92,11 +95,8 @@ export function decodeFrame(raw: Uint8Array): GdfuFrame {
 
 // --- self-check (run with `npm test`) -------------------------------------------
 
-const VECTOR_HEX = "47444655010401000102030401020304050607080A0B0C0D101112130002AABB67F3218B";
-const VECTOR_CORRUPT = VECTOR_HEX.slice(0, -2) + "8A";
-
 function fromHex(hex: string): Uint8Array {
-  return new Uint8Array(hex.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)));
+  return new Uint8Array((hex.match(/.{2}/g) ?? []).map((byte) => parseInt(byte, 16)));
 }
 
 function toHex(bytes: Uint8Array): string {
@@ -107,18 +107,30 @@ function toHex(bytes: Uint8Array): string {
 }
 
 export function runCodecTests(): void {
-  const vector = fromHex(VECTOR_HEX);
-  const decoded = decodeFrame(vector);
-  assert.equal(decoded.packetType, 4);
-  assert.equal(decoded.profile, 1);
-  assert.equal(decoded.targetId, 0x01020304);
-  assert.equal(decoded.sessionId, 0x0102030405060708n);
-  assert.equal(decoded.sequence, 0x0a0b0c0d);
-  assert.equal(decoded.offset, 0x10111213);
-  assert.deepEqual([...decoded.payload], [0xaa, 0xbb]);
-  assert.equal(toHex(encodeFrame(decoded)), VECTOR_HEX, "round-trip");
+  assert.equal(vectors.version, 2, "shared vector schema version");
+  for (const vector of vectors.frames) {
+    const raw = fromHex(vector.hex);
+    if (!vector.valid) {
+      assert.ok(vector.error, `${vector.name}: missing rejection reason`);
+      assert.throws(() => decodeFrame(raw), new RegExp(vector.error), vector.name);
+      continue;
+    }
 
-  assert.throws(() => decodeFrame(fromHex(VECTOR_CORRUPT)), /CRC mismatch/);
+    const expected = vector.frame;
+    assert.ok(expected, `${vector.name}: missing decoded fields`);
+    const decoded = decodeFrame(raw);
+    assert.deepEqual(decoded, {
+      packetType: expected.type,
+      profile: expected.profile,
+      flags: expected.flags,
+      targetId: parseInt(expected.target_id, 16),
+      sessionId: BigInt(`0x${expected.session_id}`),
+      sequence: parseInt(expected.sequence, 16),
+      offset: parseInt(expected.offset, 16),
+      payload: fromHex(expected.payload),
+    }, `${vector.name}: decoded fields`);
+    assert.equal(toHex(encodeFrame(decoded)), vector.hex, `${vector.name}: round-trip`);
+  }
 
   // Nordic CRC16 reference: empty -> 0xFFFF; "123456789" -> 0x29B1.
   assert.equal(crc16Nordic(new Uint8Array(0)), 0xffff);
