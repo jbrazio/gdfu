@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Changed
 
+- The README now explains that Android users should cancel the Bluetooth pairing request when connecting to an ESP32 proxy, then continue in GDFU.
 - The About dialog has a new look: brand-coloured header, credits as name tags, and an updated special thanks list.
 - The bootloader help now explains the radio path (_s140, firmware erased) and the USB path (_nosd.zip, firmware kept), and the code 15 message no longer refers to a confirmation the app does not offer.
 - After a bootloader update over radio the app tells you the firmware was erased and must be reflashed.
