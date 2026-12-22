@@ -52,7 +52,7 @@ Phone or computer → Bluetooth → Standalone proxy → Radio link → Target
 ```
 
 1. Choose a board from the [GDFU Proxy supported hardware list](https://github.com/jbrazio/gdfu-proxy#supported-hardware).
-2. Install GDFU Proxy firmware. Follow the [proxy installation instructions](https://github.com/jbrazio/gdfu-proxy).
+2. Open the [meshcore.pt firmware installer](https://www.meshcore.pt/en/tools/flasher) and select your board. If **GDFU Proxy** is available, select it and follow the installation prompts. If it is not available for your board, follow the [proxy installation instructions](https://github.com/jbrazio/gdfu-proxy).
 3. Connect an antenna for the band you will use, then power the proxy.
 4. Continue to [Step 2](#step-2-prepare-the-target-radio).
 
@@ -219,14 +219,6 @@ npm run lint            # Run Next.js lint checks.
 ```
 
 To test the complete update path, use a BLE-capable device, a proxy, and a supported target. Discover the target, select compatible firmware, and complete an update. Unit tests do not validate native permissions, Bluetooth connectivity, or the physical radio link.
-
-### Versioning and releases
-
-Versions use CalVer `YYYY.M.N`. `N` counts the builds made that month and restarts at 1 when the month changes in UTC. The build number `B` counts every build and never resets. Android uses it as `versionCode`, and iOS uses it as `CFBundleVersion`. Android and the app's About screen show `YYYY.M.N+B`.
-
-Both numbers are in [version.json](version.json). The Build workflow updates them with `scripts/bump-version.py`, commits the change to `master`, and builds and tags that commit. Local builds show the version of the last CI build.
-
-User-facing changes go in the `[Unreleased]` section of [CHANGELOG.md](CHANGELOG.md). The Build workflow runs daily at 06:00 UTC or on request, and sends builds to internal and closed testers. It skips a build if `master` has not changed since the last build. Production releases promote an existing build without rebuilding it.
 
 ## Licensing
 
