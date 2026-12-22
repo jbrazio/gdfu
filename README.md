@@ -25,6 +25,8 @@ Application ── BLE ── Proxy ── GFSK radio ── Target bootloader
 3. Put the target into DFU mode, open the application, and connect to the proxy.
 4. Select the discovered target and a compatible firmware package, then start the update and monitor its progress.
 
+> **Android with an ESP32 proxy:** If Android shows a Bluetooth pairing request while connecting in GDFU, cancel the pairing request. Then continue in GDFU. Accepting the request can leave GDFU connected without radio-profile controls or discovered targets.
+
 ### Proxy options
 
 The proxy can run on either of two kinds of device.
