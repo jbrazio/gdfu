@@ -1,5 +1,6 @@
-import { BOARD_NAMES, PROFILE_LABEL, type DiscoveredTarget } from "./bluetooth";
+import { BOARD_NAMES, PROFILE_LABEL, isTargetProfileCompatible, type DiscoveredTarget, type RadioConfig } from "./bluetooth";
 import { packageKind, type FirmwareImage } from "./firmware";
+import type { Message } from "./i18n";
 
 /** Board and RF profile a GDFU bootloader was built for, read from its "GDFU-RF:b<board>:p<profile>" marker. */
 export interface BootloaderMarker {
@@ -137,4 +138,31 @@ export function sessionVerification(image: FirmwareImage): { expectBeacon: boole
   }
   const marker = readBootloaderMarker(image.appData, image.manifest.sdSize, image.manifest.blSize);
   return { expectBeacon: marker !== null, expectedBoard: marker?.board ?? 0 };
+}
+
+/**
+ * Why the update cannot start, or null. The package check comes first because it needs no target.
+ * A bootloader without its SoftDevice is staged after the firmware for USB. Over radio the target
+ * validates it at bank 0, so 2026.12.2/12.3 NACK 15 at FINISH and later builds NACK 8 at START.
+ * Then come the target checks, an expired TTL or a band other than the proxy's active profile.
+ * The proxy enforces both again over RF.
+ */
+export function updateBlocker(
+  image: FirmwareImage | null,
+  target: DiscoveredTarget | null,
+  radio: RadioConfig | null,
+): Message | null {
+  if (image && packageKind(image.manifest) === "bootloader") {
+    return { key: "errBootloaderOnlyUsb" };
+  }
+  if (!target) {
+    return null;
+  }
+  if (target.ttlSeconds <= 0) {
+    return { key: "targetExpired" };
+  }
+  if (radio && !isTargetProfileCompatible(target, radio)) {
+    return { key: "profileMismatch", params: { target: target.profile, proxy: radio.profile } };
+  }
+  return null;
 }

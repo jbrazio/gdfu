@@ -53,11 +53,12 @@ class AppSourceValidationTests(unittest.TestCase):
         page = (APP_DIR / "app" / "page.tsx").read_text(encoding="utf-8")
         start = page.index("onUnexpectedDisconnect: () => {")
         handler = page[start : page.index("\n      },", start)]
-        # The handler delegates to resetSession, which delegates to resetTargets.
-        self.assertIn("resetSession();", handler)
-        for name in ("resetSession", "resetTargets"):
-            body_start = page.index(f"const {name} = useCallback(")
-            handler += page[body_start : page.index("\n  }, [", body_start)]
+        # The handler delegates to reset("linkLost"). It keeps the chosen firmware but clears the
+        # proxy details (resetScope in lib/reset.ts, tested in lib/dfuRecovery.test.ts).
+        self.assertIn('reset("linkLost");', handler)
+        body_start = page.index("const reset = useCallback(")
+        handler += page[body_start : page.index("\n  }, [", body_start)]
+        self.assertIn("sessionRef.current?.retire();", handler)
         for reset in (
             "setSelectedTarget(null);",
             "setProxies([]);",
