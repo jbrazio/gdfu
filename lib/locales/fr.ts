@@ -94,6 +94,8 @@ export const fr: Record<MessageKey, string> = {
   proxyStorage: "Stockage du proxy",
   storageBytes: "{used} utilisés sur {total}",
   manageStorage: "Gérer le stockage",
+  returnToFirmware: "Revenir au firmware",
+  returnToFirmwareHelp: "Quitter le Companion Bootloader et démarrer le firmware de cette radio. La connexion sera fermée.",
   targetsTitle: "Cibles",
   targetsHelp: "Choisissez l'appareil à mettre à jour.",
   discoverTargets: "Découvrir les cibles",

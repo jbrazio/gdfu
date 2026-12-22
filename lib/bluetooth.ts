@@ -365,7 +365,9 @@ export class WebBluetoothTransport implements BleTransport {
     this.events.onConnectionChanged("connecting");
     try {
       const device = await navigator.bluetooth.requestDevice({
-        filters: [{ namePrefix: "GFSK DFU" }, { namePrefix: "GDFU" }],
+        // The service filter finds proxies whose name the OS cached from an earlier
+        // bootloader (macOS keeps the old GAP name per peripheral, so the prefix misses them).
+        filters: [{ namePrefix: "GFSK DFU" }, { namePrefix: "GDFU" }, { services: [GDFU_SERVICE_UUID] }],
         optionalServices: [GDFU_SERVICE_UUID],
       });
       device.addEventListener("gattserverdisconnected", () => {

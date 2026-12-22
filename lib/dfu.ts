@@ -71,6 +71,8 @@ export const Command = {
   Abort: 0x03,
   ResetRadio: 0x04,
   FinishDfu: 0x05,
+  /** Companion Bootloader only: leave the bootloader and start the radio's own firmware. */
+  RebootToApp: 0x06,
 } as const;
 
 /** Word-align the final chunk with 0xFF padding exactly like the flasher. */
