@@ -56,6 +56,8 @@ export class BleakTransport implements BleTransport {
     this.events.onConnectionChanged?.("connected");
   }
 
+  expectDisconnect(): void {}
+
   async disconnect(): Promise<void> {
     if (this.isConnected) {
       await this.request({ op: "disconnect" });

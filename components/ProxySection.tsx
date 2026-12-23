@@ -43,14 +43,18 @@ import {
   type DiscoveredProxy,
   type ProxyVersionCaps,
   type RadioConfig,
+  waitUntilDisconnected,
 } from "@/lib/bluetooth";
 import { PROFILE_LABEL, type GdfuBle } from "@/lib/bluetooth";
 import { Command, encodeCommand } from "@/lib/dfu";
 import { probeProxyStorage, type ProxyStorage } from "@/lib/proxyFiles";
-import { useErrorText, useT } from "@/lib/i18n";
+import { AppError, useErrorText, useT } from "@/lib/i18n";
 
 const PROFILE_KEY = "gdfu.companionProfile.";
 const TX_POWER_KEY = "gdfu.companionTxPower.";
+
+// The Companion Bootloader resets at most 1 s after it accepts REBOOT_TO_APP.
+const REBOOT_WAIT_MS = 1500;
 
 export function ProxySection({
   connection,
@@ -221,7 +225,9 @@ export function ProxySection({
   );
 
   // The Companion Bootloader refuses this with BUSY during an update, so the button is locked then too.
-  // It closes the link 100 ms after the write and resets; disconnecting here first keeps that quiet.
+  // When it accepts, it closes the link about 100 ms after the write and resets within 1 s. That
+  // disconnect is the only proof it took the command: a write response alone also comes from an
+  // older bootloader that ignores the opcode, so wait for the drop instead of disconnecting here.
   const returnToFirmware = useCallback(async () => {
     setConfigError(null);
     const client = ble.current;
@@ -230,13 +236,17 @@ export function ProxySection({
     }
     setLeaving(true);
     try {
+      client.expectDisconnect(true);
       await client.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.RebootToApp));
-      await onDisconnect();
+      if (!(await waitUntilDisconnected(() => client.isConnected, REBOOT_WAIT_MS))) {
+        throw new AppError("returnToFirmwareNotLeft");
+      }
     } catch (error) {
+      client.expectDisconnect(false);
       setLeaving(false);
       setConfigError(error);
     }
-  }, [ble, onDisconnect]);
+  }, [ble]);
 
   const profiles = [1, 2, 3].filter((profile) => !caps || (caps.profilesMask & (1 << (profile - 1))) !== 0);
 

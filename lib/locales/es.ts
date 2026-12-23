@@ -96,6 +96,7 @@ export const es: Record<MessageKey, string> = {
   manageStorage: "Gestionar almacenamiento",
   returnToFirmware: "Volver al firmware",
   returnToFirmwareHelp: "Salir del Companion Bootloader e iniciar el firmware de esta radio. La conexión se cerrará.",
+  returnToFirmwareNotLeft: "El Companion Bootloader no se ha reiniciado. Puede ser demasiado antiguo para este comando o estar ocupado con una actualización. Reinicie la placa en su lugar.",
   targetsTitle: "Destinos",
   targetsHelp: "Seleccione el dispositivo que desea actualizar.",
   discoverTargets: "Detectar destinos",

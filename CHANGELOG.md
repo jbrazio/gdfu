@@ -10,7 +10,7 @@ All notable changes to this project are documented in this file. Format inspired
 - You can now flash a bootloader that is not a GDFU build, such as OTAFIX, over radio after confirming. The target loses radio DFU afterwards. This needs the matching proxy and bootloader updates.
 - ZephCore is a new firmware download source. It lists repeater builds only.
 - GDFU Bootloader is a new firmware download source. It lists repeater builds only, and only the SoftDevice packages (_s140) when a release has them, because the target refuses bootloader-only packages (_nosd) over radio. Loading a _nosd package explains that it is a USB serial update that keeps the firmware.
-- When connected to a Companion Bootloader, a Return to firmware button leaves the bootloader and starts the radio's own firmware, so you no longer have to reset the board. It is locked during an update and needs a Companion Bootloader with REBOOT_TO_APP support; older ones ignore it and stay in the bootloader.
+- When connected to a Companion Bootloader, a Return to firmware button leaves the bootloader and starts the radio's own firmware, so you no longer have to reset the board. It is locked during an update and needs a Companion Bootloader with REBOOT_TO_APP support. The app waits for the bootloader to close the link; if it stays connected because the bootloader is too old or busy, the app says so and keeps the connection.
 
 ### Changed
 

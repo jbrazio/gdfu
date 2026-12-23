@@ -96,6 +96,7 @@ export const ptPT: Record<MessageKey, string> = {
   manageStorage: "Gerir armazenamento",
   returnToFirmware: "Regressar ao firmware",
   returnToFirmwareHelp: "Sair do Companion Bootloader e iniciar o firmware deste rádio. A ligação é encerrada.",
+  returnToFirmwareNotLeft: "O Companion Bootloader não reiniciou. Pode ser demasiado antigo para este comando ou estar ocupado com uma actualização. Em alternativa, faça reset à placa.",
   targetsTitle: "Alvos",
   targetsHelp: "Escolha o dispositivo a actualizar.",
   discoverTargets: "Descobrir alvos",
