@@ -124,6 +124,24 @@ export function forceFinish(image: FirmwareImage, compat: Compatibility): boolea
 }
 
 /**
+ * Whether the connected proxy sends the FINISH force flag to the target. A proxy that drops it makes the
+ * target refuse the image with NACK 15, after its firmware is erased. `release` is RELEASE_VERSION, such as
+ * "2026.12.1" from an ESP32 proxy or "gdfu-2026.12.4-rc4-fc668793" from a Companion Bootloader.
+ * Only the ESP32 proxy has file storage, so any other answer, null included, gets the later Companion minimum.
+ */
+export function proxyCanForce(release: string | null, hasStorage: boolean | null): boolean {
+  const match = /^(?:gdfu-)?(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?(?:-[0-9a-f]+)?(?:-dirty)?$/.exec(release ?? "");
+  if (!match) {
+    return false;
+  }
+  // A final version has no rc number and sorts after all of its rcs.
+  const version = match.slice(1).map((part) => (part === undefined ? Infinity : Number(part)));
+  const minimum = hasStorage ? [2026, 12, 1, Infinity] : [2026, 12, 4, 4];
+  const differs = version.findIndex((part, i) => part !== minimum[i]);
+  return differs < 0 || version[differs] > minimum[differs];
+}
+
+/**
  * Second-confirmation options for DfuSession. Firmware and non-GDFU bootloaders must not beacon after
  * the reboot; a GDFU bootloader (or a SoftDevice-only package, which keeps the installed GDFU bootloader)
  * must beacon again, with the board the new bootloader was built for when the package says which.
@@ -145,12 +163,13 @@ export function sessionVerification(image: FirmwareImage): { expectBeacon: boole
  * A bootloader without its SoftDevice is staged after the firmware for USB. Over radio the target
  * validates it at bank 0, so 2026.12.2/12.3 NACK 15 at FINISH and later builds NACK 8 at START.
  * Then come the target checks, an expired TTL or a band other than the proxy's active profile.
- * The proxy enforces both again over RF.
+ * The proxy enforces both again over RF. Last, a forced update needs a proxy that sends the flag.
  */
 export function updateBlocker(
   image: FirmwareImage | null,
   target: DiscoveredTarget | null,
   radio: RadioConfig | null,
+  canForce: boolean,
 ): Message | null {
   if (image && packageKind(image.manifest) === "bootloader") {
     return { key: "errBootloaderOnlyUsb" };
@@ -163,6 +182,9 @@ export function updateBlocker(
   }
   if (radio && !isTargetProfileCompatible(target, radio)) {
     return { key: "profileMismatch", params: { target: target.profile, proxy: radio.profile } };
+  }
+  if (image && !canForce && forceFinish(image, checkCompatibility(image, target))) {
+    return { key: "errProxyCannotForce" };
   }
   return null;
 }
