@@ -36,6 +36,8 @@ export const BOOT_VERIFY_TIMEOUT_MS = 20000;
 /** Bootloader update: reboot window + SoftDevice swap + bootloader copy + beacons. */
 export const BOOTLOADER_VERIFY_TIMEOUT_MS = 60000;
 const DISCOVERY_POLL_MS = 1000;
+/** Two 5 s beacon intervals: a target sends no beacons during a session, so its entry can expire. */
+const BEACON_WAIT_MS = 10000;
 
 /** Nordic dfu_start_packet_t, packed little-endian "<B3xIII" (flasher). */
 export function encodeStartPayload(appSize: number, sdSize = 0, blSize = 0): ArrayBuffer {
@@ -109,6 +111,8 @@ export interface DfuProgress {
   totalBytes: number;
   /** First confirmation: the target ACKed FINISH, so CRC16 (and marker, unless forced) passed in flash. */
   validated: boolean;
+  /** START was sent, now or by an earlier session (alreadyErased), so the firmware may be erased. */
+  startSent: boolean;
   /**
    * What this session flashes, fixed at its start. The result text uses these values, so it does
    * not change when the user selects another file afterwards.
@@ -168,7 +172,11 @@ export interface DfuSessionOptions {
   expectBeacon?: boolean;
   /** Board ID the returning beacon must carry (from the package marker); 0 = don't check. */
   expectedBoard?: number;
+  /** An earlier session sent START to this target and no firmware update has succeeded since. */
+  alreadyErased?: boolean;
   onProgress: (progress: DfuProgress) => void;
+  /** Test seam: how long to wait for a beacon before SELECT (default 10 s). */
+  beaconWaitMs?: number;
   /** Test seam: budget for the post-FINISH boot verify (default 20 s). */
   bootVerifyTimeoutMs?: number;
 }
@@ -205,7 +213,12 @@ export class DfuSession {
   constructor(
     private readonly ble: GdfuBle,
     private readonly options: DfuSessionOptions,
-  ) {}
+  ) {
+    this.startSent = options.alreadyErased ?? false;
+  }
+
+  /** Set just before START is written; the target erases its firmware before it sends the ACK. */
+  private startSent: boolean;
 
   /** Set once the target ACKs FINISH; every later snapshot (success or failure) carries it. */
   private validated = false;
@@ -271,6 +284,7 @@ export class DfuSession {
       confirmedBytes,
       totalBytes: this.options.appData.length,
       validated: this.validated,
+      startSent: this.startSent,
       bootloaderUpdate: (this.options.sdSize ?? 0) > 0 || (this.options.blSize ?? 0) > 0,
       expectBeacon: this.options.expectBeacon ?? false,
       error,
@@ -349,18 +363,25 @@ export class DfuSession {
 
       // 2. Select target. The requested target may have rebooted since
       //    discovery and gone silent for good (bootloader session over). Before
-      //    selecting, re-read DISCOVERY and verify the target is still live
-      //    (TTL > 0); if it is not,
-      //    fail fast with the reason instead of hammering SELECT.
-      const discovery = parseDiscovery(
-        await this.link.readCharacteristic(GDFU_CHAR_UUIDS.discovery),
-      );
-      const live = discovery.find((entry) => entry.targetId === target.targetId);
-      if (!live || live.ttlSeconds <= 0) {
-        throw new DfuFailure(
-          "errTargetGone",
-          { id: `0x${target.targetId.toString(16).padStart(8, "0")}` },
-        );
+      //    selecting, re-read DISCOVERY until the target is live (TTL > 0).
+      //    Just after a cancelled session the next beacon can be 5 s away; if
+      //    none arrives, fail with the reason instead of hammering SELECT.
+      const beaconDeadline = Date.now() + (this.options.beaconWaitMs ?? BEACON_WAIT_MS);
+      while (
+        !parseDiscovery(await this.link.readCharacteristic(GDFU_CHAR_UUIDS.discovery)).some(
+          (entry) => entry.targetId === target.targetId && entry.ttlSeconds > 0,
+        )
+      ) {
+        this.throwIfCancelled();
+        const remainingMs = beaconDeadline - Date.now();
+        if (remainingMs <= 0) {
+          throw new DfuFailure(
+            "errTargetGone",
+            { id: `0x${target.targetId.toString(16).padStart(8, "0")}` },
+          );
+        }
+        await sleep(Math.min(DISCOVERY_POLL_MS, remainingMs));
+        this.throwIfCancelled();
       }
       let selected = false;
       for (let attempt = 0; attempt < 12 && !selected; attempt += 1) {
@@ -390,6 +411,7 @@ export class DfuSession {
       }
 
       // 3. START_DFU with Nordic start packet; target erases flash.
+      this.startSent = true;
       this.progress("starting", 0, 0);
       await this.link.writeCharacteristic(
         GDFU_CHAR_UUIDS.command,

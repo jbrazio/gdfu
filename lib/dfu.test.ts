@@ -443,6 +443,71 @@ test("cancel before FINISH still stops the transfer without sending FINISH", asy
   assert.equal(commands.at(-1), 3, "ABORT clears the open session");
 });
 
+test("only a cancel after START reports that the firmware may be erased", async () => {
+  for (const [phase, startSent] of [["selecting", false], ["starting", true], ["streaming", true]] as const) {
+    const ble = new FakeBle();
+    const phases: DfuProgress[] = [];
+    const session = new DfuSession(ble as unknown as GdfuBle, {
+      target, initData, appData,
+      onProgress: (value) => {
+        phases.push(value);
+        if (value.phase === phase) {
+          session.cancel();
+        }
+      },
+    });
+    await session.run();
+    assert.equal(phases.at(-1)?.phase, "cancelled");
+    assert.equal(phases.at(-1)?.startSent, startSent, phase);
+    assert.equal(commandsOf(ble).includes(2), startSent, phase);
+  }
+});
+
+test("a retry cancelled before START remembers that an earlier session erased the target", async () => {
+  const phases: DfuProgress[] = [];
+  const session = new DfuSession(new FakeBle() as unknown as GdfuBle, {
+    target, initData, appData, alreadyErased: true,
+    onProgress: (value) => {
+      phases.push(value);
+      session.cancel();
+    },
+  });
+  await session.run();
+  assert.equal(phases.at(-1)?.startSent, true);
+});
+
+test("DfuSession waits for the next beacon when the discovery entry has expired", async () => {
+  const ble = new FakeBle();
+  let reads = 0;
+  ble.readCharacteristic = async () => (++reads === 2 ? liveDiscovery() : emptyDiscovery());
+  const phases: DfuProgress[] = [];
+  await new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, bootVerifyTimeoutMs: 50, onProgress: (value) => phases.push(value),
+  }).run();
+  assert.equal(phases.at(-1)?.phase, "success");
+});
+
+test("DfuSession reports a target that stays silent, and cancel works during the wait", async () => {
+  const run = async (cancel: boolean): Promise<DfuProgress | undefined> => {
+    const ble = new FakeBle();
+    const phases: DfuProgress[] = [];
+    const session = new DfuSession(ble as unknown as GdfuBle, {
+      target, initData, appData, beaconWaitMs: 50, onProgress: (value) => phases.push(value),
+    });
+    ble.readCharacteristic = async () => {
+      if (cancel) {
+        session.cancel();
+      }
+      return emptyDiscovery();
+    };
+    await session.run().catch(() => undefined);
+    assert.ok(!commandsOf(ble).includes(1), "no SELECT");
+    return phases.at(-1);
+  };
+  assert.equal(((await run(false))?.error as { key?: string }).key, "errTargetGone");
+  assert.equal((await run(true))?.phase, "cancelled");
+});
+
 test("progress carries the session's package kind for the result text", async () => {
   const runKind = async (options: { sdSize?: number; blSize?: number; expectBeacon?: boolean }) => {
     const ble = new FakeBle();

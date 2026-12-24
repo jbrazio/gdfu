@@ -232,7 +232,11 @@ export function DfuSection({
             {t("dfuUnverifiedBootloader")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
           </Alert>
         )}
-        {phase === "cancelled" && <Alert severity="info">{t("dfuCancelled")}</Alert>}
+        {phase === "cancelled" && (
+          <Alert severity={progress?.startSent ? "warning" : "info"}>
+            {t(progress?.startSent ? "dfuCancelledErased" : "dfuCancelled")}
+          </Alert>
+        )}
         {(progress?.error ?? sessionError) != null && !progress?.validated && (
           <Alert severity="error">{errorText(progress?.error ?? sessionError)}</Alert>
         )}
