@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { DiscoveredTarget, RadioConfig } from "./bluetooth";
-import { bootloaderKeepsRadioDfu, checkCompatibility, firmwareBoards, forceFinish, readBootloaderMarker, sessionVerification, updateBlocker } from "./compat";
+import { bootloaderKeepsRadioDfu, checkCompatibility, firmwareBoards, forceFinish, proxyCanForce, readBootloaderMarker, sessionVerification, updateBlocker } from "./compat";
 import type { DfuManifest, FirmwareImage } from "./firmware";
 
 // Firmware packages carry no board metadata; the file name is all there is.
@@ -110,6 +110,45 @@ assert.equal(forceFinish(image("otafix_s140.zip", 32, 32), { status: "unknown" }
 assert.equal(forceFinish(image("SenseCap_Solar_repeater-2026.9.2-lusofw-6ad664c.zip", 0, 0), { status: "mismatch", reason: "board", expected: "SenseCAP Solar P1", actual: "Heltec T114" }), false, "firmware mismatch is not forced");
 assert.equal(forceFinish(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0), { status: "match" }), false);
 
+// Proxy versions that send the force flag: [release, has file storage, expected].
+const forceVersions: [string | null, boolean | null, boolean][] = [
+  // ESP32 proxy, the only one with file storage
+  ["2026.11.3", true, false],
+  ["2026.12.1-rc1-3ff2841", true, false],
+  ["2026.12.1", true, true],
+  ["2026.12.1-dirty", true, true],
+  ["2026.12.4-rc3-7520487", true, true],
+  ["2027.1.1", true, true],
+  // Companion Bootloader
+  ["gdfu-2026.12.1", false, false],
+  ["gdfu-2026.12.3", false, false],
+  ["gdfu-2026.12.4-rc3-fc668793", false, false],
+  ["gdfu-2026.12.4-rc3", false, false],
+  ["gdfu-2026.12.4-rc4-fc668793", false, true],
+  ["gdfu-2026.12.4-rc4-fc668793-dirty", false, true],
+  ["gdfu-2026.12.4-rc10", false, true],
+  ["gdfu-2026.12.4", false, true],
+  ["gdfu-2026.12.4-dirty", false, true],
+  ["2026.12.3", false, false],
+  ["2026.12.4", false, true],
+  ["gdfu-2027.1.1", false, true],
+  // Type unknown: only the versions between the two minimums are in doubt, and those are refused.
+  ["2026.11.3", null, false],
+  ["2026.12.3", null, false],
+  ["2026.12.4", null, true],
+  // Absent or not readable
+  [null, true, false],
+  [null, false, false],
+  ["", true, false],
+  ["dev", false, false],
+  ["0.0.0-unknown", true, false],
+  ["2026.12.4-beta", true, false],
+];
+for (const [release, hasStorage, expected] of forceVersions) {
+  assert.equal(proxyCanForce(release, hasStorage), expected, `${release}, storage ${hasStorage}`);
+}
+console.log("proxyCanForce tests passed");
+
 // Update blockers: a USB-only package (bootloader without SoftDevice) is blocked with or without a target.
 {
   const nosd = image("heltec_t114_repeater-2026.12.3_433_nosd.zip", 0, 48);
@@ -117,14 +156,24 @@ assert.equal(forceFinish(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0)
   const s140 = image("heltec_t114_repeater-2026.12.3_433_s140_7.3.0.zip", 32, 32, "GDFU-RF:b1:p1");
   const radio: RadioConfig = { profile: 1, freqHz: 433175000, txPowerDbm: 10, bitrateBps: 0, deviationHz: 0, rxBwHz: 0 };
   const usbOnly = { key: "errBootloaderOnlyUsb" };
-  assert.deepEqual(updateBlocker(nosd, null, null), usbOnly, "no target selected yet");
-  assert.deepEqual(updateBlocker(nosd, target(1), radio), usbOnly, "target selected");
-  assert.deepEqual(updateBlocker(nosd, { ...target(1), ttlSeconds: 0 }, radio), usbOnly, "the package reason comes first");
-  assert.equal(updateBlocker(firmware, null, null), null, "OTA packages keep the checklist");
-  assert.equal(updateBlocker(s140, null, radio), null);
-  assert.equal(updateBlocker(null, null, null), null);
-  assert.equal(updateBlocker(firmware, target(1), radio), null);
-  assert.deepEqual(updateBlocker(firmware, { ...target(1), ttlSeconds: 0 }, radio), { key: "targetExpired" });
-  assert.deepEqual(updateBlocker(s140, target(1, 2), radio), { key: "profileMismatch", params: { target: 2, proxy: 1 } });
+  assert.deepEqual(updateBlocker(nosd, null, null, true), usbOnly, "no target selected yet");
+  assert.deepEqual(updateBlocker(nosd, target(1), radio, true), usbOnly, "target selected");
+  assert.deepEqual(updateBlocker(nosd, { ...target(1), ttlSeconds: 0 }, radio, true), usbOnly, "the package reason comes first");
+  assert.equal(updateBlocker(firmware, null, null, true), null, "OTA packages keep the checklist");
+  assert.equal(updateBlocker(s140, null, radio, true), null);
+  assert.equal(updateBlocker(null, null, null, true), null);
+  assert.equal(updateBlocker(firmware, target(1), radio, true), null);
+  assert.deepEqual(updateBlocker(firmware, { ...target(1), ttlSeconds: 0 }, radio, true), { key: "targetExpired" });
+  assert.deepEqual(updateBlocker(s140, target(1, 2), radio, true), { key: "profileMismatch", params: { target: 2, proxy: 1 } });
+
+  // A forced update needs a proxy that sends the flag. Every other update works with any proxy version.
+  const otafix = image("otafix_s140.zip", 32, 32);
+  const tooOld = { key: "errProxyCannotForce" };
+  assert.deepEqual(updateBlocker(otafix, target(1), radio, false), tooOld, "bootloader without radio DFU");
+  assert.deepEqual(updateBlocker(s140, target(3), radio, false), tooOld, "board mismatch");
+  assert.equal(updateBlocker(otafix, target(1), radio, true), null);
+  assert.equal(updateBlocker(s140, target(1), radio, false), null, "matching bootloader, old proxy");
+  assert.equal(updateBlocker(firmware, target(1), radio, false), null, "firmware, old proxy");
+  assert.equal(updateBlocker(firmware, target(3), radio, false), null, "a firmware mismatch sends no flag");
   console.log("updateBlocker tests passed");
 }

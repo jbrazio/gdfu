@@ -57,6 +57,7 @@ export default function Home() {
   const [progress, setProgress] = useState<DfuProgress | null>(null);
   const [sessionError, setSessionError] = useState<unknown>(null);
   const [radioConfig, setRadioConfig] = useState<RadioConfig | null>(null);
+  const [proxyForces, setProxyForces] = useState(false);
   const [nativeBleStatus, setNativeBleStatus] = useState<NativeBleReadiness | null>(null);
   const [proxies, setProxies] = useState<DiscoveredProxy[]>([]);
   const [scanningProxies, setScanningProxies] = useState(false);
@@ -255,20 +256,22 @@ export default function Home() {
     // Board/band check first: a mismatch is forced through the target's own marker check,
     // which would otherwise NACK 15 at FINISH after the whole transfer.
     const compat = checkCompatibility(image, selectedTarget);
+    const forceBootloader = forceFinish(image, compat);
+    // The beacon carries no bootloader version, so the app can only warn that an old one ignores the flag.
+    const forceWarning = forceBootloader ? `\n\n${t("confirmForceOldTarget")}` : "";
     if (compat.status === "mismatch") {
       if (compat.reason === "bootloaderOnly") {
         return; // already blocked by `incompatibility`
       }
       const key = compat.reason === "band" ? "confirmBandMismatch" : "confirmBoardMismatch";
-      if (!window.confirm(t(key, { expected: compat.expected, actual: compat.actual }))) {
+      if (!window.confirm(t(key, { expected: compat.expected, actual: compat.actual }) + forceWarning)) {
         return;
       }
     }
     const downgrade = !bootloaderKeepsRadioDfu(image.appData, sdSize, blSize);
-    if (downgrade && !window.confirm(t("confirmBootloaderDowngrade"))) {
+    if (downgrade && !window.confirm(t("confirmBootloaderDowngrade") + forceWarning)) {
       return;
     }
-    const forceBootloader = forceFinish(image, compat);
     stopDiscovery();
     setSessionError(null);
     const session = new DfuSession(ble, {
@@ -320,9 +323,9 @@ export default function Home() {
 
   // Shown as soon as the reason is known; a USB-only package needs no target (see updateBlocker).
   const incompatibility = useMemo(() => {
-    const blocker = updateBlocker(image, selectedTarget, radioConfig);
+    const blocker = updateBlocker(image, selectedTarget, radioConfig, proxyForces);
     return blocker ? t(blocker.key, blocker.params) : null;
-  }, [image, radioConfig, selectedTarget, t]);
+  }, [image, proxyForces, radioConfig, selectedTarget, t]);
 
   // Warn before closing/reloading during an active update (web); the
   // Capacitor Android app keeps running in the background.
@@ -408,6 +411,7 @@ export default function Home() {
           storage={proxyStorage}
           onStorage={setProxyStorage}
           onRadioConfig={setRadioConfig}
+          onCanForce={setProxyForces}
           dfuActive={dfuActive || showStorage}
         />
         <TargetSection

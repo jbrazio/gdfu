@@ -47,6 +47,7 @@ import {
 } from "@/lib/bluetooth";
 import { PROFILE_LABEL, type GdfuBle } from "@/lib/bluetooth";
 import { Command, encodeCommand } from "@/lib/dfu";
+import { proxyCanForce } from "@/lib/compat";
 import { probeProxyStorage, type ProxyStorage } from "@/lib/proxyFiles";
 import { AppError, useErrorText, useT } from "@/lib/i18n";
 
@@ -72,6 +73,7 @@ export function ProxySection({
   storage,
   onStorage,
   onRadioConfig,
+  onCanForce,
   dfuActive,
 }: {
   connection: ConnectionState;
@@ -90,6 +92,7 @@ export function ProxySection({
   storage: ProxyStorage | null;
   onStorage: (storage: ProxyStorage | null) => void;
   onRadioConfig: (config: RadioConfig | null) => void;
+  onCanForce: (canForce: boolean) => void;
 }): React.ReactElement {
   const t = useT();
   const errorText = useErrorText();
@@ -122,6 +125,8 @@ export function ProxySection({
       probeProxyStorage(client),
     ]);
     onStorage(storageProbe.storage);
+    const releaseText = releaseRaw ? new TextDecoder().decode(releaseRaw) : null;
+    onCanForce(proxyCanForce(releaseText, storageProbe.hasStorage));
     const parsedCaps = parseVersionCaps(capsRaw);
     let parsedConfig = parseRadioConfig(configRaw);
     // The ESP32 proxy reports the profile and TX power it keeps in NVS. The Companion Bootloader
@@ -152,10 +157,10 @@ export function ProxySection({
       }
     }
     setCaps(parsedCaps);
-    setRelease(releaseRaw ? new TextDecoder().decode(releaseRaw) : null);
+    setRelease(releaseText);
     setConfig(parsedConfig);
     onRadioConfig(parsedConfig);
-  }, [ble, onRadioConfig, onStorage]);
+  }, [ble, onCanForce, onRadioConfig, onStorage]);
 
   useEffect(() => {
     if (connection === "connected") {
@@ -170,8 +175,9 @@ export function ProxySection({
       setLeaving(false);
       onStorage(null);
       onRadioConfig(null);
+      onCanForce(false);
     }
-  }, [connection, onRadioConfig, onStorage, refresh]);
+  }, [connection, onCanForce, onRadioConfig, onStorage, refresh]);
 
   const setProxyStatus = useSetProxyStatus();
   useEffect(() => {
