@@ -29,6 +29,8 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Fixed
 
+- "Try again" straight after a cancelled update now waits up to 10 seconds for the target to answer. Before, it could fail with "no longer beaconing" although the target was in range.
+- Cancelling an update after the target has started erasing now warns that its firmware may be gone and must be flashed again. Before, the app always said that the device kept its current firmware.
 - In the browser, the proxy picker also finds proxies by their GDFU service, so a radio that macOS still knows under an older name (for example `SCAP_DFU`) now shows up.
 - The BLE and FSK signal indicators now show four bars at -60 dBm or better. Before, they stopped at three.
 - An ESP32 proxy no longer loses its radio profile and TX power when its file storage cannot be read during connection. Before, the app could take it for a Companion Bootloader and switch it to 868 MHz.

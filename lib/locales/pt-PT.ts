@@ -48,6 +48,7 @@ export const ptPT: Record<MessageKey, string> = {
   keepNear: "Mantenha o telemóvel perto do proxy até que a actualização termine.",
   dfuValidating: "Firmware enviado na totalidade. A aguardar que o dispositivo valide a imagem e reinicie; este processo pode demorar até 40 segundos.",
   dfuCancelled: "Actualização cancelada. O dispositivo mantém o firmware actual.",
+  dfuCancelledErased: "Actualização cancelada. O firmware do alvo pode ter sido apagado. O alvo permanece em modo bootloader, pelo que tem de gravar um firmware antes de o voltar a utilizar.",
   dfuSuccess: "Firmware gravado e verificado. O alvo reiniciou com a nova aplicação.",
   dfuSuccessBootloader: "Bootloader instalado e verificado. Esta actualização apagou o firmware, pelo que tem agora de o regravar. O alvo permanece em modo bootloader e volta a aparecer na lista de alvos.",
   dfuSuccessBootloaderNoRadio: "Bootloader instalado; a imagem passou a validação no alvo. Este bootloader não tem DFU via rádio, pelo que o alvo não pode voltar a ser verificado nem actualizado por rádio. Regrave o firmware por USB ou SWD.",

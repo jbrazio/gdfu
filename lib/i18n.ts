@@ -64,6 +64,7 @@ const enGB = {
   keepNear: "Keep the phone near the proxy until the update finishes.",
   dfuValidating: "All firmware sent. Waiting for the device to validate the image and restart; this can take up to 40 seconds.",
   dfuCancelled: "Update cancelled. The device keeps its current firmware.",
+  dfuCancelledErased: "Update cancelled. The target's firmware may be erased. The target stays in bootloader mode, so you must flash firmware before you can use it again.",
   dfuSuccess: "Firmware flashed and verified. The target has rebooted into the new application.",
   dfuSuccessBootloader: "Bootloader installed and verified. This update erased the firmware, so you must now reflash the firmware. The target stays in bootloader mode and is listed as a target again.",
   dfuSuccessBootloaderNoRadio: "Bootloader installed; the image passed validation on the target. This bootloader has no radio DFU, so the target cannot be verified or updated over radio again. Reflash the firmware over USB or SWD.",

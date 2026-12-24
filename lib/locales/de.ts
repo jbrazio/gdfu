@@ -48,6 +48,7 @@ export const de: Record<MessageKey, string> = {
   keepNear: "Halten Sie das Telefon in der Nähe des Proxys, bis das Update abgeschlossen ist.",
   dfuValidating: "Firmware vollständig übertragen. Warten auf die Validierung des Images und den Neustart des Geräts; dies kann bis zu 40 Sekunden dauern.",
   dfuCancelled: "Update abgebrochen. Das Gerät behält seine aktuelle Firmware.",
+  dfuCancelledErased: "Update abgebrochen. Die Firmware des Ziels ist möglicherweise gelöscht. Das Ziel bleibt im Bootloader-Modus: Sie müssen Firmware flashen, bevor Sie es wieder verwenden können.",
   dfuSuccess: "Firmware geflasht und verifiziert. Das Ziel wurde mit der neuen Anwendung neu gestartet.",
   dfuSuccessBootloader: "Bootloader installiert und verifiziert. Dieses Update hat die Firmware gelöscht: Sie müssen die Firmware jetzt neu flashen. Das Ziel bleibt im Bootloader-Modus und erscheint wieder in der Zielliste.",
   dfuSuccessBootloaderNoRadio: "Bootloader installiert; das Image hat die Validierung auf dem Ziel bestanden. Dieser Bootloader hat kein Funk-DFU, das Ziel kann also nicht mehr über Funk geprüft oder aktualisiert werden. Flashen Sie die Firmware über USB oder SWD neu.",

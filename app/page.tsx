@@ -68,6 +68,8 @@ export default function Home() {
 
   const bleRef = useRef<GdfuBle | null>(null);
   const sessionRef = useRef<DfuSession | null>(null);
+  // Targets that got START without a successful firmware update since: their firmware may be erased.
+  const erasedTargets = useRef(new Set<number>());
   const [discovering, setDiscovering] = useState(false);
   const discoverTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const discoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -277,11 +279,17 @@ export default function Home() {
       blSize,
       forceBootloader,
       ...sessionVerification(image),
+      alreadyErased: erasedTargets.current.has(selectedTarget.targetId),
       onProgress: (value) => {
         if (sessionRef.current !== session) {
           return;
         }
         setProgress(value);
+        if (value.phase === "success" && !value.bootloaderUpdate) {
+          erasedTargets.current.delete(selectedTarget.targetId);
+        } else if (value.startSent) {
+          erasedTargets.current.add(selectedTarget.targetId);
+        }
         if (value.phase === "success" || value.phase === "unverified" || value.phase === "failed" || value.phase === "cancelled") {
           sessionRef.current = null;
         }

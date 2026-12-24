@@ -48,6 +48,7 @@ export const zhHans: Record<MessageKey, string> = {
   keepNear: "更新完成前，请将手机保持在 proxy 附近。",
   dfuValidating: "Firmware 已全部发送。正在等待设备校验映像并重启，最长可能需要 40 秒。",
   dfuCancelled: "更新已取消。设备将保留当前 firmware。",
+  dfuCancelledErased: "更新已取消。目标的 firmware 可能已被擦除。目标保持在 bootloader 模式：必须刷写 firmware 后才能再次使用。",
   dfuSuccess: "Firmware 已写入并通过校验。目标已重启并运行新应用程序。",
   dfuSuccessBootloader: "bootloader 已安装并通过验证。此更新已擦除 firmware：现在必须重新刷写 firmware。目标保持在 bootloader 模式，并再次出现在目标列表中。",
   dfuSuccessBootloaderNoRadio: "bootloader 已安装；镜像已在目标上通过验证。此 bootloader 没有无线 DFU，因此无法再通过无线验证或更新目标。请通过 USB 或 SWD 重新刷写 firmware。",
