@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. Format inspired
 
 ## [Unreleased]
 
+## [2026.12.76] - 2026-12-24
+
 ### Added
 
 - Before an update the app checks that the bootloader or firmware package matches the target's board and band. A mismatch shows a warning and you can still force the update.
