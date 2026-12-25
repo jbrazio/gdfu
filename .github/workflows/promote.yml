@@ -91,6 +91,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DELIVER_REJECT_IF_POSSIBLE: "true" # cancel a version still in review; Apple allows only one
 
   # Same tag: only the release flag and the changelog change.
   finalize:
