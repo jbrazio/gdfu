@@ -98,9 +98,14 @@ platform :ios do
   end
 
   # Submit an existing TestFlight build for App Store review. No upload.
+  # Apple allows one submission at a time, and deliver renames the pending version before it fails, so stop first.
   lane :promote do |o|
     asc_key
     app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    if ENV["DELIVER_REJECT_IF_POSSIBLE"] != "true" &&
+       app.get_in_progress_review_submission(platform: Spaceship::ConnectAPI::Platform::IOS)
+      UI.user_error!("A version is still in App Store review. Wait for Apple, or promote with replace_review.")
+    end
     listed = app.fetch_latest_app_info.get_app_info_localizations.map(&:locale)
     upload_to_app_store(app_version: o.fetch(:name), build_number: o.fetch(:code).to_s,
                         skip_binary_upload: true, skip_screenshots: true, force: true,
