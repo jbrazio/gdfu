@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. Format inspired
 
 ## [Unreleased]
 
+## [2026.12.77] - 2026-12-25
+
 ### Fixed
 
 - The app no longer starts a forced bootloader update through a proxy that cannot force it. Before, the target erased its firmware, received the whole image and then refused it. The app now asks you to update the ESP32 proxy to 2026.12.1 or the Companion Bootloader to 2026.12.4, and other updates still work with older proxies. Forced updates also warn that a target with an old bootloader can still refuse the update after its firmware is erased.
