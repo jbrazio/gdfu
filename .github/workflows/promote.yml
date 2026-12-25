@@ -9,6 +9,10 @@ on:
       version:
         description: Version to promote, e.g. 2027.1.3 (see the GitHub pre-releases)
         required: true
+      replace_review:
+        description: Cancel an App Store version that is still in review and submit this one instead
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -91,6 +95,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DELIVER_REJECT_IF_POSSIBLE: ${{ inputs.replace_review }} # also read by the lane
 
   # Same tag: only the release flag and the changelog change.
   finalize:
