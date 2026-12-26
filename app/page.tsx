@@ -21,10 +21,12 @@ import { ProxySection } from "@/components/ProxySection";
 import { TargetSection } from "@/components/TargetSection";
 import { FirmwareSection } from "@/components/FirmwareSection";
 import { DfuSection } from "@/components/DfuSection";
+import { KeyDialog } from "@/components/KeyDialog";
 import { StorageManager } from "@/components/StorageManager";
 import { Tutorial } from "@/components/Tutorial";
 import { useSetProxyStatus } from "@/components/ProxyStatus";
 import {
+  CAP_AUTH,
   ConnectionState,
   GdfuBle,
   DISCOVERY_DURATION_MS,
@@ -38,7 +40,8 @@ import {
   type NativeBleReadiness,
   type RadioConfig,
 } from "@/lib/bluetooth";
-import { DfuSession, type DfuProgress } from "@/lib/dfu";
+import { DfuSession, probeTargetAuth, type DfuProgress } from "@/lib/dfu";
+import { keyStatus, keyStore, type KeyMap } from "@/lib/keys";
 import { bootloaderKeepsRadioDfu, checkCompatibility, forceFinish, sessionVerification, updateBlocker } from "@/lib/compat";
 import type { FirmwareImage } from "@/lib/firmware";
 import type { ProxyStorage } from "@/lib/proxyFiles";
@@ -66,6 +69,12 @@ export default function Home() {
   const [firmwareKey, setFirmwareKey] = useState(0);
   const [view, setView] = useState<"main" | "storage">("main");
   const [proxyStorage, setProxyStorage] = useState<ProxyStorage | null>(null);
+
+  const [keys, setKeys] = useState<KeyMap>(new Map());
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [proxyAuth, setProxyAuth] = useState(false);
+  const [selectedFingerprint, setSelectedFingerprint] = useState<Uint8Array | null>(null);
+  const probe = useRef<Promise<void>>(Promise.resolve());
 
   const bleRef = useRef<GdfuBle | null>(null);
   const sessionRef = useRef<DfuSession | null>(null);
@@ -247,6 +256,40 @@ export default function Home() {
     discoverTimeout.current = setTimeout(stopDiscovery, DISCOVERY_DURATION_MS);
   }, [discovering, stopDiscovery]);
 
+  const reloadKeys = useCallback(async (): Promise<void> => setKeys(await keyStore.list()), []);
+  // Only for the labels and the key screen: an update reads the store itself and stops on an error.
+  useEffect(() => void reloadKeys().catch(setSessionError), [reloadKeys]);
+
+  useEffect(() => {
+    setProxyAuth(false);
+    if (connected) {
+      bleRef.current?.hasCharacteristic(GDFU_CHAR_UUIDS.targetAuth).then(setProxyAuth, () => undefined);
+    }
+  }, [connected]);
+
+  // The fingerprint needs a SELECT on the proxy, so ask only for a protected target with a stored key.
+  const probeId =
+    proxyAuth && selectedTarget && ((selectedTarget.caps ?? 0) & CAP_AUTH) !== 0 && keys.has(selectedTarget.targetId)
+      ? selectedTarget.targetId
+      : null;
+  useEffect(() => {
+    setSelectedFingerprint(null);
+    const ble = bleRef.current;
+    if (!ble || probeId === null) {
+      return;
+    }
+    let current = true;
+    probe.current = probeTargetAuth(ble, probeId).then(
+      (auth) => {
+        if (current && auth) setSelectedFingerprint(auth.fingerprint);
+      },
+      () => undefined, // the session reads the fingerprint again before START
+    );
+    return () => {
+      current = false;
+    };
+  }, [probeId]);
+
   const handleStartDfu = useCallback(async () => {
     const ble = bleRef.current;
     if (!ble || !selectedTarget || !image) {
@@ -382,6 +425,15 @@ export default function Home() {
     );
   }
 
+  const selectedKeyStatus = selectedTarget
+    ? keyStatus({
+        caps: selectedTarget.caps ?? 0,
+        storedKey: keys.get(selectedTarget.targetId) ?? null,
+        fingerprint: selectedFingerprint,
+        proxyAuth,
+      })
+    : null;
+
   // Hide the main view instead of unmounting it. A remount drops card state and
   // re-reads the proxy, and a failed read during BLE traffic blanks the proxy card.
   const showStorage = view === "storage" && connected;
@@ -422,6 +474,18 @@ export default function Home() {
           dfuActive={dfuActive}
           onSelect={setSelectedTarget}
           onStartDiscovery={startDiscovery}
+          keys={keys}
+          proxyAuth={proxyAuth}
+          selectedFingerprint={selectedFingerprint}
+          onManageKeys={() => setKeysOpen(true)}
+        />
+        <KeyDialog
+          open={keysOpen}
+          targetId={selectedTarget?.targetId ?? null}
+          keyMissing={selectedKeyStatus === "missing"}
+          keys={keys}
+          onChanged={reloadKeys}
+          onClose={() => setKeysOpen(false)}
         />
         <FirmwareSection key={`fw-${firmwareKey}`} image={image} onImage={setImage} disabled={dfuActive} />
         <DfuSection

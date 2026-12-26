@@ -22,8 +22,10 @@ import {
   GdfuBle,
   ProxyState,
   parseDiscovery,
+  parseTargetAuth,
   type DiscoveredTarget,
   type ProxyStatusFrame,
+  type TargetAuth,
 } from "./bluetooth";
 
 /** Matches GDFU_MAX_PAYLOAD on the proxy and docs/PROTOCOL_DFU_GFSK.md RF payload bound. */
@@ -194,6 +196,27 @@ function u32be(value: number): ArrayBuffer {
   const buffer = new ArrayBuffer(4);
   new DataView(buffer).setUint32(0, value, false);
   return buffer;
+}
+
+/**
+ * Selects a target outside a session and reads its last beacon, so the target list can compare the
+ * fingerprint. Null when the proxy does not have the data in time.
+ */
+export async function probeTargetAuth(
+  ble: GdfuBle,
+  targetId: number,
+  attempts = 10,
+  waitMs = 200,
+): Promise<TargetAuth | null> {
+  await ble.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.SelectTarget, u32be(targetId)));
+  for (let i = 0; i < attempts; i += 1) {
+    const auth = parseTargetAuth(await ble.readCharacteristic(GDFU_CHAR_UUIDS.targetAuth));
+    if (auth?.targetId === targetId) {
+      return auth;
+    }
+    await sleep(waitMs);
+  }
+  return null;
 }
 
 /** Copy a byte range into a standalone ArrayBuffer for GATT writes. */
