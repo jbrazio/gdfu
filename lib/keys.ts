@@ -56,8 +56,13 @@ export function parseKeyFile(text: string): KeyMap {
   return keys;
 }
 
-/** Every method throws when the stored keys cannot be read: "unreadable" must never look like "no key". */
+/**
+ * Changes run one after the other, because each one reads, changes and writes all keys.
+ * Every method throws when the stored keys cannot be read: "unreadable" must never look like "no key".
+ */
 export class KeyStore {
+  private last: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly backend: KeyBackend) {}
 
   async list(): Promise<KeyMap> {
@@ -74,18 +79,22 @@ export class KeyStore {
   }
 
   /** Adds the keys of an import; a key for the same target is replaced. */
-  async merge(keys: KeyMap): Promise<void> {
-    await this.save(new Map([...(await this.list()), ...keys]));
+  merge(keys: KeyMap): Promise<void> {
+    return this.change((all) => keys.forEach((key, id) => all.set(id, key)));
   }
 
-  async remove(targetId: number): Promise<void> {
-    const keys = await this.list();
-    keys.delete(targetId);
-    await this.save(keys);
+  remove(targetId: number): Promise<void> {
+    return this.change((all) => all.delete(targetId));
   }
 
-  private async save(keys: KeyMap): Promise<void> {
-    await this.backend.setItem(ITEM, formatKeyFile(keys));
+  private change(edit: (all: KeyMap) => unknown): Promise<void> {
+    const result = this.last.then(async () => {
+      const all = await this.list();
+      edit(all);
+      await this.backend.setItem(ITEM, formatKeyFile(all));
+    });
+    this.last = result.catch(() => undefined);
+    return result;
   }
 }
 
@@ -98,6 +107,13 @@ export const keyStore = new KeyStore({
   },
 });
 
+type SaveFile = (name: string, text: string) => Promise<boolean>;
+
+/** Saves the backup file of one key. The fingerprint in the name keeps the file of a replaced key. */
+export function saveKeyBackup(targetId: number, key: Uint8Array, save: SaveFile): Promise<boolean> {
+  return save(`gdfu-key-${idHex(targetId)}-${fingerprintText(key)}.json`, formatKeyFile(new Map([[targetId, key]])));
+}
+
 /**
  * Saves the backup of a new key, then stores the key. False when the user did not save the backup; the
  * key is then not stored. The mesh command is shown only for a stored key.
@@ -106,9 +122,9 @@ export async function confirmNewKey(
   store: KeyStore,
   targetId: number,
   key: Uint8Array,
-  save: (name: string, text: string) => Promise<boolean>,
+  save: SaveFile,
 ): Promise<boolean> {
-  if (!(await save(`gdfu-key-${idHex(targetId)}.json`, formatKeyFile(new Map([[targetId, key]]))))) {
+  if (!(await saveKeyBackup(targetId, key, save))) {
     return false;
   }
   await store.set(targetId, key);

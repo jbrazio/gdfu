@@ -23,6 +23,7 @@ import {
   hexId,
   keyStore,
   parseKeyFile,
+  saveKeyBackup,
   setKeyCommand,
   toHex,
   type KeyMap,
@@ -53,6 +54,14 @@ export function NewKeyPanel({
       </Button>
     </Stack>
   );
+}
+
+/** A key that is not in the store. A replacement stays a draft until the user confirms the node's reply. */
+interface Draft {
+  id: number;
+  key: Uint8Array;
+  replace: boolean;
+  saved: boolean;
 }
 
 function CommandPanel({ help, command }: { help: string; command: string }): React.ReactElement {
@@ -92,7 +101,7 @@ export function KeyDialog({
 }): React.ReactElement {
   const t = useT();
   const errorText = useErrorText();
-  const [draft, setDraft] = useState<{ id: number; key: Uint8Array } | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [command, setCommand] = useState<{ id: number; remove: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -125,14 +134,30 @@ export function KeyDialog({
     return result === "saved" || (result === "unconfirmed" && window.confirm(t("keyBackupConfirm", { name })));
   };
 
-  const saveDraft = ({ id, key }: { id: number; key: Uint8Array }): Promise<void> =>
+  const saveDraft = ({ id, key, replace }: Draft): Promise<void> =>
     run(async () => {
+      if (replace) {
+        if (await saveKeyBackup(id, key, save)) {
+          setDraft({ id, key, replace, saved: true });
+        }
+        return;
+      }
       if (await confirmNewKey(keyStore, id, key, save)) {
         await onChanged();
         setDraft(null);
         setCommand({ id, remove: false });
       }
     });
+
+  const newDraft = (id: number, replace: boolean): void => {
+    setCommand(null);
+    setDraft({ id, key: generateKey(), replace, saved: false });
+  };
+
+  const showCommand = (id: number, remove: boolean): void => {
+    setDraft(null);
+    setCommand({ id, remove });
+  };
 
   const importFile = (file: File): Promise<void> =>
     run(async () => {
@@ -174,12 +199,34 @@ export function KeyDialog({
           )}
 
           {targetId !== null && !keys.has(targetId) && !draft && (
-            <Button variant="contained" disabled={busy} onClick={() => setDraft({ id: targetId, key: generateKey() })}>
+            <Button variant="contained" disabled={busy} onClick={() => newDraft(targetId, false)}>
               {t("keyCreate", { id: hexId(targetId) })}
             </Button>
           )}
-          {draft && (
+          {draft && !draft.saved && (
             <NewKeyPanel targetId={draft.id} newKey={draft.key} busy={busy} onSave={() => void saveDraft(draft)} />
+          )}
+          {draft && draft.replace && draft.saved && (
+            <>
+              <CommandPanel
+                help={t("keyCommandSetHelp", { id: hexId(draft.id), fp: fingerprintText(draft.key) })}
+                command={setKeyCommand(draft.key)}
+              />
+              <Alert severity="warning">{t("keyReplaceHelp", { fp: fingerprintText(draft.key) })}</Alert>
+              <Button
+                variant="contained"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await keyStore.set(draft.id, draft.key);
+                    await onChanged();
+                    setDraft(null);
+                  })
+                }
+              >
+                {t("keyReplaceConfirm", { fp: fingerprintText(draft.key) })}
+              </Button>
+            </>
           )}
           {command && storedKey && (
             <CommandPanel
@@ -199,8 +246,9 @@ export function KeyDialog({
               <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 600 }}>{hexId(id)}</Typography>
               <Typography variant="caption" color="text.secondary">{t("keyFingerprint", { fp: fingerprintText(key) })}</Typography>
               <Stack direction="row" sx={{ flexWrap: "wrap" }}>
-                <Button size="small" disabled={busy} onClick={() => setCommand({ id, remove: false })}>{t("keyShowCommand")}</Button>
-                <Button size="small" disabled={busy} onClick={() => setCommand({ id, remove: true })}>{t("keyRemoveProtection")}</Button>
+                <Button size="small" disabled={busy} onClick={() => showCommand(id, false)}>{t("keyShowCommand")}</Button>
+                <Button size="small" disabled={busy} onClick={() => newDraft(id, true)}>{t("keyReplace")}</Button>
+                <Button size="small" disabled={busy} onClick={() => showCommand(id, true)}>{t("keyRemoveProtection")}</Button>
                 <Button size="small" color="error" disabled={busy} onClick={() => void forget(id)}>{t("keyForget")}</Button>
               </Stack>
             </Box>

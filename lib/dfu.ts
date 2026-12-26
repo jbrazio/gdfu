@@ -16,8 +16,10 @@
  */
 
 import { AppError, type Message, type MessageKey } from "@/lib/i18n";
+import { NONCE_SIZE, START_FORCE_BOOTLOADER, deriveKeys, fingerprint, plainProgress, sealImage, sealStart } from "./auth";
 import {
   BOARD_NAMES,
+  CAP_AUTH,
   GDFU_CHAR_UUIDS,
   GdfuBle,
   ProxyState,
@@ -40,6 +42,13 @@ export const BOOTLOADER_VERIFY_TIMEOUT_MS = 60000;
 const DISCOVERY_POLL_MS = 1000;
 /** Two 5 s beacon intervals: a target sends no beacons during a session, so its entry can expire. */
 const BEACON_WAIT_MS = 10000;
+/** A protected target closes a dropped session after 30 s and beacons a new challenge within 5 s. */
+const CHALLENGE_WAIT_MS = 45000;
+/** NACK 16 with the correct key: the challenge changed, so wait for the next beacon. */
+const NEXT_BEACON_MS = 6000;
+/** NACK codes that an authenticated START can recover from. */
+const NACK_BUSY = 14;
+const NACK_AUTH = 16;
 
 /** Nordic dfu_start_packet_t, packed little-endian "<B3xIII" (flasher). */
 export function encodeStartPayload(appSize: number, sdSize = 0, blSize = 0): ArrayBuffer {
@@ -93,6 +102,8 @@ function alignChunk(bytes: Uint8Array): Uint8Array {
 export type DfuPhase =
   | "idle"
   | "selecting"
+  /** Authenticated update: waiting for a new challenge before START. */
+  | "waiting"
   | "starting"
   | "init"
   | "streaming"
@@ -110,11 +121,15 @@ export interface DfuProgress {
   phase: DfuPhase;
   bleDeliveredBytes: number;
   confirmedBytes: number;
+  /** Confirmed bytes of the plain image, without init packet, tags and padding; compare with totalBytes. */
+  imageBytes: number;
   totalBytes: number;
   /** First confirmation: the target ACKed FINISH, so CRC16 (and marker, unless forced) passed in flash. */
   validated: boolean;
   /** START was sent, now or by an earlier session (alreadyErased), so the firmware may be erased. */
   startSent: boolean;
+  /** Challenge of the last authenticated START that the target did not refuse; pass it to a retry. */
+  usedChallenge: Uint8Array | null;
   /**
    * What this session flashes, fixed at its start. The result text uses these values, so it does
    * not change when the user selects another file afterwards.
@@ -140,9 +155,9 @@ export function resultMessages(progress: Pick<DfuProgress, "bootloaderUpdate" | 
     : { bootOk: "verifyBootNoBeacon", success: "dfuSuccessBootloaderNoRadio" };
 }
 
-/** Protocol error code as a translatable message (dfuErr0–15). */
+/** Protocol error code as a translatable message (dfuErr0–16). */
 export function errorText(code: number): Message {
-  return code >= 0 && code <= 15
+  return code >= 0 && code <= 16
     ? { key: `dfuErr${code}` as MessageKey }
     : { key: "errUnknown", params: { code } };
 }
@@ -176,6 +191,10 @@ export interface DfuSessionOptions {
   expectedBoard?: number;
   /** An earlier session sent START to this target and no firmware update has succeeded since. */
   alreadyErased?: boolean;
+  /** Stored device key of the target. With a key, the session never sends a plain update. */
+  key?: Uint8Array | null;
+  /** usedChallenge of an earlier session with this target: wait until the target has a different one. */
+  usedChallenge?: Uint8Array | null;
   onProgress: (progress: DfuProgress) => void;
   /** Test seam: how long to wait for a beacon before SELECT (default 10 s). */
   beaconWaitMs?: number;
@@ -191,6 +210,11 @@ class DfuRetiredError extends Error {}
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+const hexId = (targetId: number): string => `0x${targetId.toString(16).padStart(8, "0")}`;
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((byte, i) => byte === b[i]);
+const hex = (bytes: Uint8Array): string =>
+  Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
 
 function u32be(value: number): ArrayBuffer {
   const buffer = new ArrayBuffer(4);
@@ -238,7 +262,13 @@ export class DfuSession {
     private readonly options: DfuSessionOptions,
   ) {
     this.startSent = options.alreadyErased ?? false;
+    this.usedChallenge = options.usedChallenge ?? null;
   }
+
+  private usedChallenge: Uint8Array | null;
+
+  /** Sealed DATA payloads of an authenticated session; wiped when the session ends. */
+  private sealed: Uint8Array[] = [];
 
   /** Set just before START is written; the target erases its firmware before it sends the ACK. */
   private startSent: boolean;
@@ -301,13 +331,17 @@ export class DfuSession {
     if (this.retired) {
       return;
     }
+    const initSize = this.options.initData.length;
+    const imageBytes = this.options.key ? plainProgress(confirmedBytes, initSize) : Math.max(0, confirmedBytes - initSize);
     this.options.onProgress({
       phase,
       bleDeliveredBytes,
       confirmedBytes,
+      imageBytes: Math.min(imageBytes, this.options.appData.length),
       totalBytes: this.options.appData.length,
       validated: this.validated,
       startSent: this.startSent,
+      usedChallenge: this.usedChallenge,
       bootloaderUpdate: (this.options.sdSize ?? 0) > 0 || (this.options.blSize ?? 0) > 0,
       expectBeacon: this.options.expectBeacon ?? false,
       error,
@@ -360,6 +394,180 @@ export class DfuSession {
     return null;
   }
 
+  /** Waits, but stops at once when the session is cancelled or retired. */
+  private async pause(ms: number): Promise<void> {
+    for (const end = Date.now() + ms; Date.now() < end; ) {
+      this.throwIfCancelled();
+      await sleep(Math.min(250, end - Date.now()));
+    }
+    this.throwIfCancelled();
+  }
+
+  /**
+   * Waits for a live beacon, then selects the target. `deadline` can extend the wait for the beacon.
+   * Refuses a target whose capabilities do not agree with the stored key.
+   */
+  private async selectTarget(deadline: number): Promise<void> {
+    const { target, key } = this.options;
+    const id = hexId(target.targetId);
+    const beaconDeadline = Math.max(deadline, Date.now() + (this.options.beaconWaitMs ?? BEACON_WAIT_MS));
+    let entry: DiscoveredTarget | undefined;
+    for (;;) {
+      entry = parseDiscovery(await this.link.readCharacteristic(GDFU_CHAR_UUIDS.discovery)).find(
+        (beacon) => beacon.targetId === target.targetId && beacon.ttlSeconds > 0,
+      );
+      if (entry) {
+        break;
+      }
+      this.throwIfCancelled();
+      const remainingMs = beaconDeadline - Date.now();
+      if (remainingMs <= 0) {
+        throw new DfuFailure("errTargetGone", { id });
+      }
+      await sleep(Math.min(DISCOVERY_POLL_MS, remainingMs));
+      this.throwIfCancelled();
+    }
+    // Both ways round: no plain firmware for a target with a stored key, and no START that can only fail.
+    const isProtected = ((entry.caps ?? 0) & CAP_AUTH) !== 0;
+    if (isProtected !== Boolean(key)) {
+      throw new DfuFailure(key ? "errNodeNoKey" : "errKeyMissing", { id });
+    }
+    let selected = false;
+    for (let attempt = 0; attempt < 12 && !selected; attempt += 1) {
+      this.throwIfCancelled();
+      await this.link.writeCharacteristic(
+        GDFU_CHAR_UUIDS.command,
+        encodeCommand(Command.SelectTarget, u32be(target.targetId)),
+      );
+      const frame = await this.waitForStatus(
+        (status) =>
+          status.state === ProxyState.Idle ||
+          status.state === ProxyState.Streaming ||
+          status.state === ProxyState.Error,
+        3000,
+      );
+      if (frame && frame.state !== ProxyState.Error) {
+        selected = true;
+      } else {
+        await sleep(500);
+      }
+    }
+    if (!selected) {
+      throw new DfuFailure("errTargetNotSelectable", { id });
+    }
+  }
+
+  /** Writes START and returns the proxy's answer: Streaming, an error frame, or null after a timeout. */
+  private async start(payload: ArrayBuffer): Promise<ProxyStatusFrame | null> {
+    const erasedBefore = this.startSent;
+    this.startSent = true;
+    this.progress("starting", 0, 0);
+    await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.StartDfu, payload));
+    const frame = await this.waitForStatus((status) => status.state === ProxyState.Streaming, 25000);
+    if (frame?.state === ProxyState.Error && frame.lastError === NACK_AUTH) {
+      this.startSent = erasedBefore; // the target checks the tag first: this START erased nothing
+    }
+    return frame;
+  }
+
+  private startFailure(frame: ProxyStatusFrame | null): DfuFailure {
+    return frame
+      ? new DfuFailure("errStartFailed", { reason: startErrorText(frame.lastError) })
+      : new DfuFailure("errStartTimeout");
+  }
+
+  /**
+   * Seals the image for the current challenge and sends START; returns the sealed DATA payloads. An
+   * earlier session can still be open on the target. Then the challenge is the used one, or START gets
+   * NACK 14, and the session waits for a new challenge, for 45 s at most.
+   */
+  private async startAuthenticated(key: Uint8Array, startPacket: Uint8Array): Promise<Uint8Array[]> {
+    const { target, initData, appData, forceBootloader } = this.options;
+    if (!(await this.link.hasCharacteristic(GDFU_CHAR_UUIDS.targetAuth))) {
+      throw new DfuFailure("errProxyNoAuth", { id: hexId(target.targetId) });
+    }
+    let oldChallenge = this.usedChallenge;
+    let deadline = oldChallenge ? Date.now() + CHALLENGE_WAIT_MS : 0;
+    let refused = false;
+    for (;;) {
+      const challenge = await this.readChallenge(key, oldChallenge, deadline);
+      // A new nonce for every START: the same key stream must never encrypt two images.
+      const nonce = crypto.getRandomValues(new Uint8Array(NONCE_SIZE));
+      const keys = deriveKeys(key, challenge, nonce, target.targetId);
+      this.wipe();
+      this.sealed = sealImage(initData, appData, keys);
+      const payload = sealStart(startPacket, forceBootloader ? START_FORCE_BOOTLOADER : 0, nonce, keys);
+      keys.enc.fill(0);
+      keys.mac.fill(0);
+
+      const usedBefore = this.usedChallenge;
+      this.usedChallenge = challenge;
+      const frame = await this.start(toArrayBuffer(payload));
+      if (frame?.state === ProxyState.Streaming) {
+        return this.sealed;
+      }
+      if (frame?.lastError === NACK_AUTH) {
+        this.usedChallenge = usedBefore;
+        if (!refused) {
+          refused = true;
+          this.progress("waiting", 0, 0);
+          await this.pause(NEXT_BEACON_MS);
+          continue;
+        }
+      } else if (frame?.lastError === NACK_BUSY) {
+        deadline ||= Date.now() + CHALLENGE_WAIT_MS;
+        if (Date.now() < deadline) {
+          oldChallenge = challenge;
+          continue;
+        }
+      }
+      throw this.startFailure(frame);
+    }
+  }
+
+  /**
+   * Selects the target and reads its challenge. Until `deadline` it repeats this while the challenge is
+   * `oldChallenge`: the proxy drops a silent target, so each read needs a new selection.
+   */
+  private async readChallenge(key: Uint8Array, oldChallenge: Uint8Array | null, deadline: number): Promise<Uint8Array> {
+    const { targetId } = this.options.target;
+    const id = hexId(targetId);
+    for (;;) {
+      if (Date.now() < deadline) {
+        this.progress("waiting", 0, 0);
+      }
+      let auth: TargetAuth | null = null;
+      try {
+        await this.selectTarget(deadline);
+        auth = parseTargetAuth(await this.link.readCharacteristic(GDFU_CHAR_UUIDS.targetAuth));
+      } catch (error) {
+        // The entry can expire between the beacon check and SELECT.
+        if (!(error instanceof DfuFailure && error.key === "errTargetNotSelectable" && Date.now() < deadline)) {
+          throw error;
+        }
+      }
+      if (auth?.targetId === targetId) {
+        if ((auth.caps & CAP_AUTH) === 0) {
+          throw new DfuFailure("errNodeNoKey", { id });
+        }
+        const expected = fingerprint(key);
+        if (!sameBytes(auth.fingerprint, expected)) {
+          throw new DfuFailure("errWrongKey", { id, actual: hex(auth.fingerprint), expected: hex(expected) });
+        }
+        if (!oldChallenge || !sameBytes(auth.challenge, oldChallenge) || Date.now() >= deadline) {
+          return auth.challenge;
+        }
+      } else if (Date.now() >= deadline) {
+        throw new DfuFailure("errTargetAuth", { id });
+      }
+      await this.pause(Math.min(DISCOVERY_POLL_MS, deadline - Date.now()));
+    }
+  }
+
+  private wipe(): void {
+    this.sealed.forEach((chunk) => chunk.fill(0));
+  }
+
   async run(): Promise<void> {
     const { target, initData, appData, sdSize = 0, blSize = 0 } = this.options;
     // A SoftDevice/bootloader update leaves no app, so success is the new
@@ -389,107 +597,61 @@ export class DfuSession {
       //    selecting, re-read DISCOVERY until the target is live (TTL > 0).
       //    Just after a cancelled session the next beacon can be 5 s away; if
       //    none arrives, fail with the reason instead of hammering SELECT.
-      const beaconDeadline = Date.now() + (this.options.beaconWaitMs ?? BEACON_WAIT_MS);
-      while (
-        !parseDiscovery(await this.link.readCharacteristic(GDFU_CHAR_UUIDS.discovery)).some(
-          (entry) => entry.targetId === target.targetId && entry.ttlSeconds > 0,
-        )
-      ) {
-        this.throwIfCancelled();
-        const remainingMs = beaconDeadline - Date.now();
-        if (remainingMs <= 0) {
-          throw new DfuFailure(
-            "errTargetGone",
-            { id: `0x${target.targetId.toString(16).padStart(8, "0")}` },
-          );
-        }
-        await sleep(Math.min(DISCOVERY_POLL_MS, remainingMs));
-        this.throwIfCancelled();
-      }
-      let selected = false;
-      for (let attempt = 0; attempt < 12 && !selected; attempt += 1) {
-        this.throwIfCancelled();
-        await this.link.writeCharacteristic(
-          GDFU_CHAR_UUIDS.command,
-          encodeCommand(Command.SelectTarget, u32be(target.targetId)),
-        );
-        const frame = await this.waitForStatus(
-          (status) =>
-            status.state === ProxyState.Idle ||
-            status.state === ProxyState.Streaming ||
-            status.state === ProxyState.Error,
-          3000,
-        );
-        if (frame && frame.state !== ProxyState.Error) {
-          selected = true;
-        } else {
-          await sleep(500);
-        }
-      }
-      if (!selected) {
-        throw new DfuFailure(
-          "errTargetNotSelectable",
-          { id: `0x${target.targetId.toString(16).padStart(8, "0")}` },
-        );
-      }
-
       // 3. START_DFU with Nordic start packet; target erases flash.
-      this.startSent = true;
-      this.progress("starting", 0, 0);
-      await this.link.writeCharacteristic(
-        GDFU_CHAR_UUIDS.command,
-        encodeCommand(Command.StartDfu, encodeStartPayload(totalBytes, sdSize, blSize)),
-      );
-      const streaming = await this.waitForStatus(
-        (frame) => frame.state === ProxyState.Streaming,
-        25000,
-      );
-      if (!streaming || streaming.state !== ProxyState.Streaming) {
-        throw streaming ? new DfuFailure("errStartFailed", { reason: startErrorText(streaming.lastError) }) : new DfuFailure("errStartTimeout");
+      const startPacket = encodeStartPayload(totalBytes, sdSize, blSize);
+      let chunks: Uint8Array[];
+      if (this.options.key) {
+        chunks = await this.startAuthenticated(this.options.key, new Uint8Array(startPacket));
+      } else {
+        await this.selectTarget(0);
+        const started = await this.start(startPacket);
+        if (started?.state !== ProxyState.Streaming) {
+          throw this.startFailure(started);
+        }
+        chunks = [initData];
+        for (let at = 0; at < totalBytes; at += CHUNK_SIZE) {
+          chunks.push(alignChunk(appData.subarray(at, at + CHUNK_SIZE)));
+        }
       }
 
       // 4. INIT packet: first DATA write, with response, wait for confirm.
       this.progress("init", 0, 0);
-      await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.dataStream, toArrayBuffer(initData));
+      await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.dataStream, toArrayBuffer(chunks[0]));
       const initAck = await this.waitForStatus(
-        (frame) => frame.confirmedBytes >= initData.byteLength,
+        (frame) => frame.confirmedBytes >= chunks[0].length,
         5000,
       );
       if (!initAck || initAck.state === ProxyState.Error) {
         throw initAck ? new DfuFailure("errInitRejected", { reason: errorText(initAck.lastError) }) : new DfuFailure("errInitNoAck");
       }
-      const baseConfirmed = initData.byteLength;
+      const baseConfirmed = chunks[0].length;
 
-      // 5. Stream chunks with the 8-chunk proxy flow window.
+      // 5. Stream chunks with the 8-chunk proxy flow window. All counts are bytes on the wire: with a
+      // key they include the tags.
+      const streamBytes = this.options.key ? chunks.reduce((sum, chunk) => sum + chunk.length, -baseConfirmed) : totalBytes;
+      let nextChunk = 1;
       let sentBytes = 0;
       let confirmed = baseConfirmed;
       await this.link.setWriteQueueEnabled(false);
       try {
         this.progress("streaming", baseConfirmed, 0);
-        while (confirmed - baseConfirmed < totalBytes) {
+        while (confirmed - baseConfirmed < streamBytes) {
           this.throwIfCancelled();
           const burst: Promise<void>[] = [];
           while (
-            sentBytes < totalBytes &&
+            nextChunk < chunks.length &&
             sentBytes - (confirmed - baseConfirmed) < MAX_QUEUE_CHUNKS * CHUNK_SIZE
           ) {
-            const end = Math.min(sentBytes + CHUNK_SIZE, totalBytes);
-            const chunk = alignChunk(appData.subarray(sentBytes, end));
-            burst.push(
-              this.link.writeCharacteristic(
-                GDFU_CHAR_UUIDS.dataStream,
-                toArrayBuffer(chunk),
-                true,
-              ),
-            );
-            sentBytes = end;
+            const chunk = chunks[nextChunk++];
+            burst.push(this.link.writeCharacteristic(GDFU_CHAR_UUIDS.dataStream, toArrayBuffer(chunk), true));
+            sentBytes += chunk.length;
           }
           await Promise.all(burst);
           const frame = await this.waitForStatus((status) => status.confirmedBytes > confirmed, 6000);
           if (!frame) {
             throw new DfuFailure(
               "errStalled",
-              { sent: confirmed - baseConfirmed, total: totalBytes },
+              { sent: confirmed - baseConfirmed, total: streamBytes },
             );
           }
           if (frame.state === ProxyState.Error) {
@@ -607,6 +769,7 @@ export class DfuSession {
       this.progress("failed", 0, 0, error);
       throw error;
     } finally {
+      this.wipe();
       await this.releaseStatus();
       this.statusFrames = [];
       this.statusChanged = null;

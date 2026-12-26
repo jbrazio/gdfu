@@ -9,6 +9,7 @@ import {
   formatKeyFile,
   keyStatus,
   parseKeyFile,
+  saveKeyBackup,
   setKeyCommand,
   type KeyBackend,
 } from "./keys";
@@ -46,6 +47,33 @@ test("the store keeps keys by target ID", async () => {
   await store.remove(ID);
   assert.equal(await store.get(ID), null);
   assert.deepEqual(await store.get(0xfeedbeef), other);
+});
+
+test("store operations at the same time do not lose a key", async () => {
+  const backend = memory();
+  const slow: KeyBackend = {
+    getItem: async (name) => (await new Promise((resolve) => setTimeout(resolve, 2)), backend.getItem(name)),
+    setItem: async (name, value) => (await new Promise((resolve) => setTimeout(resolve, 2)), backend.setItem(name, value)),
+  };
+  const store = new KeyStore(slow);
+  await store.set(1, key);
+  await Promise.all([store.set(2, key), store.remove(1), store.set(3, other)]);
+  assert.deepEqual([...(await store.list()).keys()], [2, 3]);
+  // One failed operation does not stop the next ones.
+  const failing = new KeyStore({ getItem: slow.getItem, setItem: async () => Promise.reject(new Error("full")) });
+  await assert.rejects(failing.set(4, key), /full/);
+  await assert.rejects(failing.set(4, key), /full/);
+  assert.equal((await failing.list()).size, 2);
+});
+
+test("a replacement keeps the old key until the user confirms the fingerprint", async () => {
+  const store = new KeyStore(memory());
+  await store.set(ID, key);
+  assert.equal(await saveKeyBackup(ID, other, async () => false), false);
+  assert.equal(await saveKeyBackup(ID, other, async () => true), true);
+  assert.deepEqual(await store.get(ID), key, "the backup alone does not replace the key");
+  const dialog = readFileSync("components/KeyDialog.tsx", "utf8");
+  assert.match(dialog, /draft\.replace && draft\.saved[^;]*?keyStore\.set\(draft\.id, draft\.key\)/s);
 });
 
 test("export and import are a round trip", async () => {
@@ -107,7 +135,7 @@ test("a new key gives its command only after the backup is saved and the key is 
   });
   assert.equal(done, true);
   assert.deepEqual(await store.get(ID), key);
-  assert.equal(saved[0].name, "gdfu-key-01020304.json");
+  assert.equal(saved[0].name, "gdfu-key-01020304-106F7ACF.json");
   assert.deepEqual(parseKeyFile(saved[0].text), new Map([[ID, key]]));
   assert.equal(setKeyCommand(key), "set gdfu.key 000102030405060708090a0b0c0d0e0f");
 });
@@ -117,10 +145,14 @@ test("the create key screen shows the fingerprint but no key and no mesh command
   assert.match(html, /106F7ACF/);
   assert.doesNotMatch(html, /gdfu\.key/);
   assert.doesNotMatch(html, /000102030405/);
-  // The command text comes only from a stored key, and confirmNewKey stores it after the backup.
+  // The command text comes only from a stored key, which confirmNewKey stores after the backup, or from
+  // a replacement with a saved backup.
   const dialog = readFileSync("components/KeyDialog.tsx", "utf8");
-  assert.equal(dialog.match(/setKeyCommand\(/g)?.length, 1);
+  assert.equal(dialog.match(/setKeyCommand\(/g)?.length, 2);
   assert.match(dialog, /setKeyCommand\(storedKey\)/);
+  assert.match(dialog, /draft\.replace && draft\.saved && \([^;]*?setKeyCommand\(draft\.key\)/s);
+  assert.equal(dialog.match(/saved: true/g)?.length, 1);
+  assert.match(dialog, /if \(await saveKeyBackup\(id, key, save\)\) \{\s*setDraft\(\{ id, key, replace, saved: true \}\)/);
 });
 
 test("keyStatus gives one status for each target", () => {

@@ -21,11 +21,12 @@ import { formatSize } from "@/components/StorageManager";
 import type { DiscoveredTarget } from "@/lib/bluetooth";
 import { resultMessages, type DfuProgress } from "@/lib/dfu";
 import { splitFirmwareName, type FirmwareImage } from "@/lib/firmware";
-import { useErrorText, useT, type MessageKey } from "@/lib/i18n";
+import { AppError, useErrorText, useT, type MessageKey } from "@/lib/i18n";
 
 const PHASE_LABEL: Record<DfuProgress["phase"], MessageKey> = {
   idle: "phaseIdle",
   selecting: "phaseSelecting",
+  waiting: "phaseWaiting",
   starting: "phaseStarting",
   init: "phaseInit",
   streaming: "phaseStreaming",
@@ -36,6 +37,9 @@ const PHASE_LABEL: Record<DfuProgress["phase"], MessageKey> = {
   failed: "phaseFailed",
   cancelled: "phaseCancelled",
 };
+
+/** Errors that the user solves on the key screen, for example with an import. */
+const KEY_ERRORS: MessageKey[] = ["errKeyMissing", "errNodeNoKey", "errWrongKey"];
 
 function formatElapsed(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000);
@@ -89,6 +93,7 @@ export function DfuSection({
   onStart,
   onCancel,
   onFlashAnother,
+  onManageKeys,
 }: {
   canStart: boolean;
   active: boolean;
@@ -101,6 +106,7 @@ export function DfuSection({
   onStart: () => void;
   onCancel: () => void;
   onFlashAnother: () => void;
+  onManageKeys: () => void;
 }): React.ReactElement {
   const t = useT();
   const errorText = useErrorText();
@@ -137,11 +143,12 @@ export function DfuSection({
   const elapsedMs = startedAt === null ? 0 : Math.max(0, (endedAt ?? now) - startedAt);
 
   const total = progress?.totalBytes ?? image?.sizeBytes ?? 0;
-  // confirmedBytes includes the init packet; image progress counts app bytes.
-  const imageConfirmed = Math.max(0, (progress?.confirmedBytes ?? 0) - 14);
+  const imageConfirmed = progress?.imageBytes ?? 0;
   const pct = total > 0 ? Math.min(100, (imageConfirmed / total) * 100) : 0;
 
   const phase = progress?.phase ?? "idle";
+  const failure = progress?.error ?? sessionError;
+  const keyProblem = failure instanceof AppError && KEY_ERRORS.includes(failure.key);
   const finished = phase === "success" || phase === "unverified" || phase === "failed" || phase === "cancelled";
   const validating = phase === "finishing" || phase === "verifying";
   // From the session, not `image`: the user can select the next file while the result is on screen.
@@ -202,6 +209,11 @@ export function DfuSection({
           </Stack>
         )}
 
+        {phase === "waiting" && (
+          <Alert severity="info" icon={<CircularProgress size={20} />} role="status">
+            {t("dfuWaiting")}
+          </Alert>
+        )}
         {phase === "finishing" && (
           <Alert severity="info" icon={<CircularProgress size={20} />} role="status">
             {t("dfuValidating")}
@@ -238,7 +250,14 @@ export function DfuSection({
           </Alert>
         )}
         {(progress?.error ?? sessionError) != null && !progress?.validated && (
-          <Alert severity="error">{errorText(progress?.error ?? sessionError)}</Alert>
+          <Alert
+            severity="error"
+            action={
+              keyProblem && <Button color="inherit" size="small" onClick={onManageKeys}>{t("keysTitle")}</Button>
+            }
+          >
+            {errorText(progress?.error ?? sessionError)}
+          </Alert>
         )}
 
         {active ? (

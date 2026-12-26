@@ -80,6 +80,9 @@ export default function Home() {
   const sessionRef = useRef<DfuSession | null>(null);
   // Targets that got START without a successful firmware update since: their firmware may be erased.
   const erasedTargets = useRef(new Set<number>());
+  // Challenge of the last authenticated START to each target; a retry waits for a different one.
+  const usedChallenges = useRef(new Map<number, Uint8Array>());
+  const preparing = useRef(false);
   const [discovering, setDiscovering] = useState(false);
   const discoverTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const discoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -267,7 +270,8 @@ export default function Home() {
     }
   }, [connected]);
 
-  // The fingerprint needs a SELECT on the proxy, so ask only for a protected target with a stored key.
+  // The fingerprint needs a SELECT on the proxy, so ask only for a protected target with a stored key,
+  // after each scan, and never while an update is prepared or active.
   const probeId =
     proxyAuth && selectedTarget && ((selectedTarget.caps ?? 0) & CAP_AUTH) !== 0 && keys.has(selectedTarget.targetId)
       ? selectedTarget.targetId
@@ -275,7 +279,7 @@ export default function Home() {
   useEffect(() => {
     setSelectedFingerprint(null);
     const ble = bleRef.current;
-    if (!ble || probeId === null) {
+    if (!ble || probeId === null || discovering || preparing.current || sessionRef.current) {
       return;
     }
     let current = true;
@@ -288,11 +292,11 @@ export default function Home() {
     return () => {
       current = false;
     };
-  }, [probeId]);
+  }, [discovering, probeId]);
 
   const handleStartDfu = useCallback(async () => {
     const ble = bleRef.current;
-    if (!ble || !selectedTarget || !image) {
+    if (!ble || !selectedTarget || !image || preparing.current) {
       return;
     }
     const { sdSize, blSize } = image.manifest;
@@ -315,8 +319,23 @@ export default function Home() {
     if (downgrade && !window.confirm(t("confirmBootloaderDowngrade") + forceWarning)) {
       return;
     }
+    preparing.current = true;
     stopDiscovery();
     setSessionError(null);
+    // An unreadable key store must stop the update: without the key it would go out in clear.
+    let key: Uint8Array | null;
+    try {
+      await probe.current;
+      key = await keyStore.get(selectedTarget.targetId);
+    } catch (error) {
+      setSessionError(error);
+      return;
+    } finally {
+      preparing.current = false;
+    }
+    if (!ble.isConnected || sessionRef.current) {
+      return; // the link was lost in the meantime
+    }
     const session = new DfuSession(ble, {
       target: selectedTarget,
       initData: image.initData,
@@ -325,16 +344,22 @@ export default function Home() {
       blSize,
       forceBootloader,
       ...sessionVerification(image),
+      key,
+      usedChallenge: usedChallenges.current.get(selectedTarget.targetId),
       alreadyErased: erasedTargets.current.has(selectedTarget.targetId),
       onProgress: (value) => {
         if (sessionRef.current !== session) {
           return;
         }
         setProgress(value);
-        if (value.phase === "success" && !value.bootloaderUpdate) {
-          erasedTargets.current.delete(selectedTarget.targetId);
-        } else if (value.startSent) {
+        // startSent goes back to false when the target refuses START with NACK 16.
+        if (value.startSent && (value.phase !== "success" || value.bootloaderUpdate)) {
           erasedTargets.current.add(selectedTarget.targetId);
+        } else {
+          erasedTargets.current.delete(selectedTarget.targetId);
+        }
+        if (value.usedChallenge) {
+          usedChallenges.current.set(selectedTarget.targetId, value.usedChallenge);
         }
         if (value.phase === "success" || value.phase === "unverified" || value.phase === "failed" || value.phase === "cancelled") {
           sessionRef.current = null;
@@ -501,6 +526,7 @@ export default function Home() {
           onStart={handleStartDfu}
           onCancel={handleCancelDfu}
           onFlashAnother={() => reset("flashAnother")}
+          onManageKeys={() => setKeysOpen(true)}
         />
         <Typography component="footer" variant="caption" color="text.secondary" align="center">
           {t("version", { version: process.env.NEXT_PUBLIC_RELEASE_VERSION ?? "unknown" })}
