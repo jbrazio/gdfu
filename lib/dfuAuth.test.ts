@@ -28,6 +28,8 @@ class FakeProxy {
   /** Overrides the TARGET_AUTH value. */
   targetAuth: (() => Uint8Array) | null = null;
   live: () => boolean = () => true;
+  /** A protected target answers ABORT in an open session with NACK 16; the proxy can report it as an error. */
+  abortCode = 0;
   private selected = false;
   private confirmed = 0;
   private finished = false;
@@ -83,7 +85,12 @@ class FakeProxy {
       this.selected = code === 0;
       return this.emit(code === 0 ? ProxyState.Streaming : ProxyState.Error, code);
     }
+    const open = this.confirmed > 0;
     this.selected = data[0] === 1;
+    if (data[0] === 3 && open && this.abortCode) {
+      this.confirmed = 0;
+      return this.emit(ProxyState.Error, this.abortCode);
+    }
     this.finished ||= data[0] === 5;
     this.emit(ProxyState.Idle);
   }
@@ -330,4 +337,35 @@ test("the session wipes the sealed image and keeps the caller's image", async (t
   assert.ok(sealed.every((chunk) => chunk.every((byte) => byte === 0)));
   assert.equal(hex(appData), auth.data[1].plain);
   assert.equal(hex(KEY), auth.key);
+});
+
+test("a cancel during the transfer ends clean when the target refuses ABORT, and the next session waits", async (t) => {
+  for (const abortCode of [0, 16]) {
+    let n = 1;
+    const ble = Object.assign(new FakeProxy(), { abortCode, challenge: () => challengeOf(n) });
+    const appData = new Uint8Array(4096);
+    const first = await run(t, ble, { key: KEY, appData }, (value, session) => {
+      if (value.phase === "streaming" && value.imageBytes > 0) session.cancel();
+    });
+    const last = first.progress.at(-1);
+    assert.equal(last?.phase, "cancelled");
+    assert.equal(first.error, undefined);
+    assert.equal(last?.error, null, "no error 16 for the user");
+    assert.equal(last?.startSent, true, "START was accepted, so the firmware is erased");
+    assert.equal(ble.commands(3).length, 2, "one ABORT at the start and one for the cancel");
+    assert.deepEqual(last?.usedChallenge, challengeOf(1));
+
+    // The same proxy: the target is ready with a new challenge after 30 s.
+    let begin = 0;
+    const second = await run(t, ble, { key: KEY, usedChallenge: last?.usedChallenge, alreadyErased: last?.startSent }, () => {
+      begin ||= Date.now();
+      if (Date.now() - begin >= 30_000) n = 2;
+    });
+    assert.equal(second.progress.at(-1)?.phase, "success");
+    assert.ok(second.progress.some((p) => p.phase === "waiting"));
+    const starts = ble.writes.filter((w) => w.bytes[0] === 2 && w.uuid === GDFU_CHAR_UUIDS.command);
+    assert.equal(starts.length, 2);
+    assert.ok(starts[1].at - begin >= 30_000);
+    assert.ok(sealedWith(ble.commands(2)[1], challengeOf(2)));
+  }
 });
