@@ -11,6 +11,8 @@ and frame names so each component can run the same cases.
 
 `lib/codec.test.ts` reads every frame, checks decoded fields and byte-for-byte
 round trips for valid frames, and checks rejection reasons for invalid frames.
+`lib/auth.test.ts`, `lib/dfuAuth.test.ts` and `lib/codec.test.ts` read the `auth`
+section, which holds the vectors for authenticated updates.
 The test codec accepts the fast-link `MORE` flag, bit `0x01`, and rejects all
 other flag bits. This codec is a wire-format reference used only by tests. The
 app transfers firmware over BLE; the proxy encodes the RF frames.
