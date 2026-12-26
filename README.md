@@ -194,6 +194,7 @@ Create a separate key for every node. Android keeps the keys encrypted with the 
 - Someone who records a valid update start that never reached the target can replay it for up to 60 seconds. That can erase the firmware, but it cannot install other firmware.
 - USB updates stay open, and someone who holds the node can probably read its key.
 - A lost phone exposes the keys it stores. Replace them over the mesh.
+- The key travels to the node in a mesh message. Someone who recorded that message and later gets the mesh private key of the node or the administrator can read the device key.
 - A mesh administrator can replace or remove the key. Use a strong administrator password.
 - The target accepts any firmware version from an app with the key, including older ones.
 - Proxy replies are not authenticated, so a fake target can make the app report success. Check that the node runs the new firmware.
