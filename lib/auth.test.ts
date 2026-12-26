@@ -108,3 +108,8 @@ test("plainProgress converts confirmed sealed bytes at each chunk boundary", () 
   assert.equal(plain, image.length);
   assert.equal(plainProgress(22 + 4), 0, "a tag alone is not image data");
 });
+
+test("sealImage refuses an init packet longer than one DATA payload", () => {
+  assert.equal(sealImage(new Uint8Array(184), new Uint8Array(4), keys())[0].length, 192);
+  assert.throws(() => sealImage(new Uint8Array(185), new Uint8Array(4), keys()), RangeError);
+});

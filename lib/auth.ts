@@ -163,6 +163,9 @@ export function sealStart(startPacket: Uint8Array, flags: number, nonce: Uint8Ar
 }
 
 function sealData(plain: Uint8Array, offset: number, keys: SessionKeys): Uint8Array {
+  if (plain.length > SEALED_PLAIN_SIZE) {
+    throw new RangeError("a DATA payload seals 184 bytes at most");
+  }
   const roundKeys = expandKey(keys.enc);
   const out = new Uint8Array(plain.length + TAG_SIZE);
   const counter = new Uint8Array(16);
