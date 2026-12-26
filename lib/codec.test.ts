@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import vectors from "../tests/test-vectors.json";
 import { crc16Nordic } from "./firmware";
-import { parseStatus } from "./bluetooth";
+import { parseStatus, parseTargetAuth } from "./bluetooth";
 
 // STATUS frame: byte 10 (ACK RSSI) is a trailing extension; older 10-byte frames keep working.
 {
@@ -131,6 +131,30 @@ export function runCodecTests(): void {
     }, `${vector.name}: decoded fields`);
     assert.equal(toHex(encodeFrame(decoded)), vector.hex, `${vector.name}: round-trip`);
   }
+
+  // Authenticated transfer: the sealed payloads travel in unchanged GDFU frames.
+  const { auth } = vectors;
+  const target = { profile: auth.profile, targetId: parseInt(auth.target_id, 16), offset: 0 };
+  const session = { ...target, sessionId: BigInt(`0x${auth.session_id}`) };
+  const data = auth.data[1];
+  const frames: [string, string | undefined, GdfuFrame][] = [
+    ["beacon", auth.beacon.hex, { ...target, packetType: 1, flags: 0, sessionId: 0n, sequence: 0, payload: fromHex(auth.beacon.payload) }],
+    ["start", auth.start.hex, { ...session, packetType: 2, flags: auth.start.flags, sequence: parseInt(auth.start.sequence, 16), payload: fromHex(auth.start.payload) }],
+    ["data", data.hex, { ...session, packetType: 4, flags: data.flags!, sequence: parseInt(data.sequence!, 16), offset: parseInt(data.offset, 16), payload: fromHex(data.payload) }],
+  ];
+  for (const [name, hex, frame] of frames) {
+    assert.equal(toHex(encodeFrame(frame)), hex, `auth ${name}: encoded frame`);
+    assert.deepEqual(decodeFrame(fromHex(hex!)), frame, `auth ${name}: decoded fields`);
+  }
+  // The proxy copies challenge and fingerprint of the beacon to TARGET_AUTH after the ID and capabilities.
+  const beacon = fromHex(auth.beacon.payload);
+  const value = Uint8Array.of(...fromHex(auth.target_id), ...beacon.subarray(1));
+  assert.deepEqual(parseTargetAuth(new DataView(value.buffer)), {
+    targetId: target.targetId,
+    caps: 3,
+    challenge: fromHex(auth.challenge),
+    fingerprint: fromHex(auth.fingerprint),
+  });
 
   // Nordic CRC16 reference: empty -> 0xFFFF; "123456789" -> 0x29B1.
   assert.equal(crc16Nordic(new Uint8Array(0)), 0xffff);

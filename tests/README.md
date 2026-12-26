@@ -2,7 +2,7 @@
 
 `test-vectors.json` is a copy of `tests/test-vectors.json` from
 [jbrazio/gdfu-bootloader](https://github.com/jbrazio/gdfu-bootloader), last updated
-in commit `f0a27940c26cdfb85e12e90bbd9a747f7a8573b6`. The proxy keeps the same file
+in commit `fda0d77fd5a55f9c8d51a33f456f1a5cb137d4a4`. The proxy keeps the same file
 in [jbrazio/gdfu-proxy](https://github.com/jbrazio/gdfu-proxy).
 
 If `test-vectors.json` changes, open an issue in both `jbrazio/gdfu-bootloader`
