@@ -2,6 +2,7 @@
 
 /** Target discovery card: poll DISCOVERY, list targets, select one. */
 
+import KeyIcon from "@mui/icons-material/Key";
 import RadarIcon from "@mui/icons-material/Radar";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SearchIcon from "@mui/icons-material/Search";
@@ -19,9 +20,15 @@ import { useEffect, useState } from "react";
 import { CardTitle } from "@/components/CardTitle";
 import { SignalStrength } from "@/components/SignalStrength";
 import { BOARD_NAMES, PROFILE_LABEL, type DiscoveredTarget } from "@/lib/bluetooth";
-import { useT } from "@/lib/i18n";
+import { useT, type MessageKey } from "@/lib/i18n";
+import { hexId, keyStatus, type KeyMap, type KeyStatus } from "@/lib/keys";
 
-const hexId = (id: number): string => `0x${id.toString(16).padStart(8, "0")}`;
+const KEY_STATUS: Record<KeyStatus, { label: MessageKey; color: string }> = {
+  none: { label: "keyStatusNone", color: "text.secondary" },
+  protected: { label: "keyStatusProtected", color: "success.main" },
+  missing: { label: "keyStatusMissing", color: "warning.main" },
+  wrong: { label: "keyStatusWrong", color: "error.main" },
+};
 
 export function TargetSection({
   connected,
@@ -31,6 +38,10 @@ export function TargetSection({
   dfuActive,
   onSelect,
   onStartDiscovery,
+  keys,
+  proxyAuth,
+  selectedFingerprint,
+  onManageKeys,
 }: {
   connected: boolean;
   targets: DiscoveredTarget[];
@@ -39,6 +50,12 @@ export function TargetSection({
   dfuActive: boolean;
   onSelect: (target: DiscoveredTarget) => void;
   onStartDiscovery: () => void;
+  keys: KeyMap;
+  /** The proxy can relay authenticated updates and reports which targets hold a key. */
+  proxyAuth: boolean;
+  /** Fingerprint in the beacon of the selected target; null while unknown. */
+  selectedFingerprint: Uint8Array | null;
+  onManageKeys: () => void;
 }): React.ReactElement {
   const t = useT();
   // Remember a finished scan so an empty result can say so instead of showing nothing.
@@ -51,6 +68,16 @@ export function TargetSection({
   }, [connected]);
 
   const hasResults = targets.length > 0;
+  const statusOf = (target: DiscoveredTarget): KeyStatus | null =>
+    keyStatus({
+      caps: target.caps ?? 0,
+      storedKey: keys.get(target.targetId) ?? null,
+      fingerprint: selectedTarget?.targetId === target.targetId ? selectedFingerprint : null,
+      proxyAuth,
+    });
+  // From the live list: the selection keeps the beacon data of the moment it was made.
+  const current = targets.find((target) => target.targetId === selectedTarget?.targetId) ?? selectedTarget;
+  const keyRemoved = current !== null && keys.has(current.targetId) && statusOf(current) === "none";
   return (
     <Paper sx={{ p: 2 }} variant="outlined">
       <Stack spacing={2}>
@@ -92,6 +119,9 @@ export function TargetSection({
           <List disablePadding sx={{ display: "grid", gap: 1 }} role="radiogroup" aria-label={t("targetsTitle")}>
             {targets.map((target) => {
               const selected = selectedTarget?.targetId === target.targetId;
+              const status = statusOf(target);
+              // Without any stored key, plain targets look the same as before device keys existed.
+              const keyLabel = status && (status !== "none" || keys.size > 0) ? KEY_STATUS[status] : null;
               return (
                 <ListItemButton
                   key={target.targetId}
@@ -111,7 +141,16 @@ export function TargetSection({
                   <Radio checked={selected} tabIndex={-1} size="small" sx={{ p: 0 }} slotProps={{ input: { "aria-hidden": true } }} />
                   <ListItemText
                     primary={hexId(target.targetId)}
-                    secondary={`${BOARD_NAMES[target.board] ? `${BOARD_NAMES[target.board]} · ` : ""}${PROFILE_LABEL[target.profile] ?? t("profileN", { n: target.profile })} · ${target.rssi} dBm`}
+                    secondary={
+                      <>
+                        {`${BOARD_NAMES[target.board] ? `${BOARD_NAMES[target.board]} · ` : ""}${PROFILE_LABEL[target.profile] ?? t("profileN", { n: target.profile })} · ${target.rssi} dBm${keyLabel ? " · " : ""}`}
+                        {keyLabel && (
+                          <Typography component="span" variant="body2" sx={{ color: keyLabel.color, fontWeight: 600, whiteSpace: "nowrap" }}>
+                            {t(keyLabel.label)}
+                          </Typography>
+                        )}
+                      </>
+                    }
                     slotProps={{ primary: { sx: { fontFamily: "monospace", fontWeight: 600 } } }}
                   />
                   <SignalStrength rssi={target.rssi} />
@@ -119,6 +158,16 @@ export function TargetSection({
               );
             })}
           </List>
+        )}
+        {connected && keyRemoved && (
+          <Alert severity="warning" action={<Button color="inherit" size="small" onClick={onManageKeys}>{t("keysTitle")}</Button>}>
+            {t("keyForgetOffer", { id: hexId(current.targetId) })}
+          </Alert>
+        )}
+        {connected && (
+          <Button size="small" color="inherit" startIcon={<KeyIcon />} onClick={onManageKeys} disabled={dfuActive} sx={{ alignSelf: "flex-start" }}>
+            {t("keysTitle")}
+          </Button>
         )}
       </Stack>
     </Paper>
