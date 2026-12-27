@@ -190,6 +190,7 @@ Create a separate key for every node. Android keeps the keys encrypted with the 
 | You lost the key and the target has no firmware | Only physical access helps. Connect the target by USB or SWD. |
 | All three mesh keys are used | The last key keeps working and you can still remove it. Set a new key over the serial console. |
 | All three cable keys are used | The last key keeps working and you can still remove it over the cable. A new key needs a UICR erase over SWD. |
+| Someone learned the administrator password and the key was set over a cable | Nobody can change or remove the key by radio. Change the password. |
 | The app reports a damaged key storage on the target | Set the key on the node again. |
 | The app cannot read its stored keys | It blocks all updates. Restart the app. If that does not help, select **Reset key store** in **Device keys** and import your backup. |
 | You no longer want protection | Send `set gdfu.key none`, over the serial console if the key was set over a cable. Then select **Forget key**. |
@@ -205,6 +206,7 @@ Create a separate key for every node. Android keeps the keys encrypted with the 
 - A mesh administrator can replace or remove a key that was set over the mesh. Set the key over a cable to prevent this, and use a strong administrator password.
 - The target accepts any firmware version from an app with the key, including older ones.
 - Proxy replies are not authenticated, so a fake target can make the app report success. Check that the node runs the new firmware.
+- App versions without device key support show "unknown error 16" for a protected target and warn that its firmware may be erased. That warning is wrong. The target refused the update and erased nothing.
 
 ## App platforms
 
