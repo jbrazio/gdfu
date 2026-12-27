@@ -20,6 +20,8 @@ export const GDFU_CHAR_UUIDS = {
   radioConfig: "7e4c2a10-8b31-4f9d-a600-000000000010",
   txPower: "7e4c2a10-8b31-4f9d-a600-000000000011",
   discovery: "7e4c2a10-8b31-4f9d-a600-000000000020",
+  /** Absent on proxies without support for authenticated updates. */
+  targetAuth: "7e4c2a10-8b31-4f9d-a600-000000000021",
   command: "7e4c2a10-8b31-4f9d-a600-000000000030",
   dataStream: "7e4c2a10-8b31-4f9d-a600-000000000031",
   status: "7e4c2a10-8b31-4f9d-a600-000000000032",
@@ -94,13 +96,20 @@ export interface DiscoveredTarget {
   ttlSeconds: number;
   /** Bootloader board ID (gdfu-bootloader docs/PROTOCOL_DFU_GFSK.md); 0 = unknown. */
   board: number;
+  /** Beacon capabilities, see CAP_AUTH; 0 or absent = unknown. */
+  caps?: number;
 }
+
+/** Beacon capability bit (GDFU_CAP_AUTH): the target holds a key and accepts only authenticated updates. */
+export const CAP_AUTH = 0x02;
 
 export function parseDiscovery(raw: DataView): DiscoveredTarget[] {
   const count = raw.getUint8(0);
   const targets: DiscoveredTarget[] = [];
   // Newer proxies append count × [board_id:1] after the records; older ones don't.
   const boardsAt = raw.byteLength >= 1 + count * 9 ? 1 + count * 8 : -1;
+  // Proxies with authentication support then append count × [caps:1].
+  const capsAt = raw.byteLength >= 1 + count * 10 ? 1 + count * 9 : -1;
   for (let i = 0; i < count; i += 1) {
     const base = 1 + i * 8;
     if (base + 8 > raw.byteLength) {
@@ -112,9 +121,35 @@ export function parseDiscovery(raw: DataView): DiscoveredTarget[] {
       rssi: raw.getInt8(base + 5),
       ttlSeconds: raw.getUint16(base + 6, false),
       board: boardsAt < 0 ? 0 : raw.getUint8(boardsAt + i),
+      caps: capsAt < 0 ? 0 : raw.getUint8(capsAt + i),
     });
   }
   return targets;
+}
+
+/** Last beacon of the target that the proxy has selected, from the TARGET_AUTH characteristic. */
+export interface TargetAuth {
+  targetId: number;
+  caps: number;
+  challenge: Uint8Array;
+  fingerprint: Uint8Array;
+}
+
+/** TARGET_AUTH payload: [target_id:4][caps:1][challenge:16][fingerprint:4]. Null when not available (all zero). */
+export function parseTargetAuth(raw: DataView): TargetAuth | null {
+  if (raw.byteLength < 25) {
+    return null;
+  }
+  const bytes = new Uint8Array(raw.buffer, raw.byteOffset, 25);
+  if (bytes.every((byte) => byte === 0)) {
+    return null;
+  }
+  return {
+    targetId: raw.getUint32(0, false),
+    caps: raw.getUint8(4),
+    challenge: bytes.slice(5, 21),
+    fingerprint: bytes.slice(21, 25),
+  };
 }
 
 /** VERSION_CAPS payload: [proto:1][fw:3][profiles_mask:2][max_chunk:2]. */
@@ -404,7 +439,7 @@ export class WebBluetoothTransport implements BleTransport {
         try {
           this.chars.set(uuid, await service.getCharacteristic(uuid));
         } catch (error) {
-          if (name !== "release") throw error;
+          if (name !== "release" && name !== "targetAuth") throw error;
         }
       }
       // File management is absent on older proxy firmware; connect anyway.

@@ -35,3 +35,10 @@ assert.match(page, /handleDisconnect = useCallback\(async \(\) => \{\s*reset\("d
 assert.match(page, /onFlashAnother=\{\(\) => reset\("flashAnother"\)\}/);
 // Every reset retires the session, so a reconnect never resumes it.
 assert.match(page, /const reset = useCallback\(\(cause: ResetCause\): void => \{[^}]*sessionRef\.current\?\.retire\(\);/);
+
+// The fingerprint probe writes SELECT_TARGET. It must not run during a session, and a session waits for it.
+assert.match(page, /if \(!ble \|\| probeId === null \|\| discovering \|\| preparing\.current \|\| sessionRef\.current\) \{\s*return;\s*\}[^}]*probe\.current = probeTargetAuth/);
+assert.match(page, /await probe\.current;[\s\S]*new DfuSession\(/);
+assert.match(page, /preparing\.current = true;\s*stopDiscovery\(\);/, "the end of the scan must not start a probe");
+assert.match(page, /\}, \[discovering, probeId\]\);/, "a new scan reads the fingerprint again");
+assert.equal(page.match(/probeTargetAuth\(/g)?.length, 1);

@@ -19,6 +19,11 @@ import {
   type DiscoveredTarget,
   type RadioConfig,
   waitUntilDisconnected,
+  CAP_AUTH,
+  GDFU_CHAR_UUIDS,
+  GdfuBle,
+  WebBluetoothTransport,
+  parseTargetAuth,
 } from "./bluetooth";
 
 const target: DiscoveredTarget = {
@@ -113,6 +118,28 @@ export function runCompatibilityTests(): void {
     parseDiscovery(new DataView(Uint8Array.from([2, ...bytes]).buffer)).map((t) => t.board);
   assert.deepEqual(boards(records), [0, 0], "old proxy without trailer must give unknown boards");
   assert.deepEqual(boards([...records, 1, 7]), [1, 7], "board trailer must map to records in order");
+  // Capabilities trailer (gdfu-bootloader#78): found by length only, 1 + count x 10 bytes or more.
+  const caps = (bytes: number[]) =>
+    parseDiscovery(new DataView(Uint8Array.from([2, ...bytes]).buffer)).map((t) => t.caps);
+  assert.deepEqual(caps(records), [0, 0], "no board IDs: capabilities are unknown");
+  assert.deepEqual(caps([...records, 1, 7]), [0, 0], "released proxy with board IDs: capabilities are unknown");
+  assert.deepEqual(caps([...records, 1, 7, 3]), [0, 0], "an incomplete trailer is not read");
+  assert.deepEqual(caps([...records, 1, 7, 1, 3]), [1, 3], "capabilities trailer must map to records in order");
+  assert.deepEqual(caps([...records, 1, 7, 1, 3, 9, 9]), [1, 3], "bytes after the trailer are ignored");
+  assert.deepEqual(boards([...records, 1, 7, 1, 3]), [1, 7], "capabilities must not move the board IDs");
+
+  // TARGET_AUTH: [target_id:4][caps:1][challenge:16][fingerprint:4]
+  const challenge = Array.from({ length: 16 }, (_, i) => 0x10 + i);
+  const auth = (bytes: number[]) => parseTargetAuth(new DataView(Uint8Array.from(bytes).buffer));
+  assert.deepEqual(auth([1, 2, 3, 4, 3, ...challenge, 0x10, 0x6f, 0x7a, 0xcf]), {
+    targetId: 0x01020304,
+    caps: 0x03,
+    challenge: Uint8Array.from(challenge),
+    fingerprint: Uint8Array.of(0x10, 0x6f, 0x7a, 0xcf),
+  });
+  assert.equal(auth(new Array(25).fill(0)), null, "all zero means not available");
+  assert.equal(auth(new Array(24).fill(1)), null, "a short value means not available");
+  assert.equal(CAP_AUTH, 0x02);
 }
 
 if (typeof process !== "undefined" && process.argv[1]?.endsWith("compatibility.test.ts")) {
@@ -167,4 +194,29 @@ void (async () => {
   slept = 0;
   assert.equal(await waitUntilDisconnected(() => true, 1500, sleep), false);
   assert.equal(slept, 1500);
+})();
+
+// A released proxy has no TARGET_AUTH characteristic: the web transport must still connect, and the
+// app must see that the proxy has no support.
+void (async () => {
+  for (const hasAuth of [false, true]) {
+    const server = {
+      connected: true,
+      getPrimaryService: async () => ({
+        getCharacteristic: async (uuid: string) => {
+          if (uuid === GDFU_CHAR_UUIDS.targetAuth && !hasAuth) throw new Error("NotFoundError");
+          return { uuid };
+        },
+      }),
+    };
+    const device = { name: "GDFU 0x1", addEventListener: () => undefined, gatt: { connect: async () => server } };
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { bluetooth: { requestDevice: async () => device } },
+    });
+    const events = { onConnectionChanged: () => undefined, onStatus: () => undefined, onUnexpectedDisconnect: () => undefined };
+    const ble = new GdfuBle(events, new WebBluetoothTransport(events));
+    await ble.requestAndConnect();
+    assert.equal(await ble.hasCharacteristic(GDFU_CHAR_UUIDS.targetAuth), hasAuth);
+  }
 })();

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective Date:** November 17, 2026
+**Effective Date:** December 26, 2026
 
 ## 1. Introduction
 
@@ -33,6 +33,8 @@ The App does not integrate third-party analytics, advertising, or tracking servi
 
 The App does not collect or transmit user information to external servers.
 
+The App stores the following on your device only: your settings, the firmware files you save, and the device keys you create or import, each with the ID of its radio. Device keys protect radio updates. On Android they are encrypted with a key held in the Android Keystore, on iOS they are stored in the Keychain, and in a browser they are stored without encryption in the browser profile. A key leaves the App only when you export a backup file or copy the command for your node. You can delete a stored key at any time with "Forget key".
+
 Because no user data is collected, there is no personal information stored by us that could be accessed, disclosed, or compromised.
 
 ## 6. Children's Privacy
@@ -45,7 +47,7 @@ Since no personal information is collected, the App applies the same privacy pro
 
 We respect your privacy rights.
 
-Because the App does not collect or retain personal information, there is no user data for us to access, modify, export, or delete.
+Because we do not collect or retain personal information, there is no user data for us to access, modify, export, or delete. Settings, files, and device keys stored on your device remain under your control.
 
 ## 8. Changes to This Privacy Policy
 
