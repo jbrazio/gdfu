@@ -115,6 +115,7 @@ export const ko: Record<MessageKey, string> = {
   keyStatusProtected: "보호됨",
   keyStatusMissing: "키 누락",
   keyStatusWrong: "잘못된 키",
+  keyStatusDamaged: "키 저장소 손상됨",
   keyCreate: "{id}의 키 만들기",
   keyMissingHelp: "{id}은(는) 보호되어 있지만 이 앱에 해당 키가 없습니다. 키 백업을 가져오십시오. 키를 분실했고 대상의 펌웨어가 아직 실행 중이면 새 키를 만들어 mesh를 통해 설정하십시오.",
   keyFingerprint: "지문 {fp}",

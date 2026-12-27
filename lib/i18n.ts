@@ -136,6 +136,7 @@ const enGB = {
   keyStatusProtected: "Protected",
   keyStatusMissing: "Key missing",
   keyStatusWrong: "Wrong key",
+  keyStatusDamaged: "Key storage damaged",
   keyCreate: "Create key for {id}",
   keyMissingHelp: "{id} is protected, but this app does not have its key. Import the key backup. If the key is lost and the target's firmware still runs, create a new key and set it over the mesh.",
   keyFingerprint: "Fingerprint {fp}",

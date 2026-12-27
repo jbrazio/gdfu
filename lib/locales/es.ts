@@ -115,6 +115,7 @@ export const es: Record<MessageKey, string> = {
   keyStatusProtected: "Protegido",
   keyStatusMissing: "Falta la clave",
   keyStatusWrong: "Clave incorrecta",
+  keyStatusDamaged: "Almacén de claves dañado",
   keyCreate: "Crear clave para {id}",
   keyMissingHelp: "{id} está protegido, pero esta aplicación no tiene su clave. Importe la copia de seguridad de la clave. Si la clave se ha perdido y el firmware del destino todavía funciona, cree una clave nueva y establézcala a través de la mesh.",
   keyFingerprint: "Huella {fp}",

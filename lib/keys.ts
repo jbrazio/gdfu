@@ -153,7 +153,7 @@ export async function confirmNewKey(
 export const setKeyCommand = (key: Uint8Array): string => `set gdfu.key ${toHex(key)}`;
 export const REMOVE_KEY_COMMAND = "set gdfu.key none";
 
-export type KeyStatus = "none" | "protected" | "missing" | "wrong";
+export type KeyStatus = "none" | "protected" | "missing" | "wrong" | "damaged";
 
 /**
  * Key status of a target. `fingerprint` is null until the target is selected. Null result: the app has
@@ -178,6 +178,9 @@ export function keyStatus({
   }
   if (!storedKey) {
     return "missing";
+  }
+  if (announced?.every((byte) => byte === 0)) {
+    return "damaged";
   }
   return announced && toHex(announced) !== toHex(fingerprint(storedKey)) ? "wrong" : "protected";
 }

@@ -115,6 +115,7 @@ export const de: Record<MessageKey, string> = {
   keyStatusProtected: "Geschützt",
   keyStatusMissing: "Schlüssel fehlt",
   keyStatusWrong: "Falscher Schlüssel",
+  keyStatusDamaged: "Schlüsselspeicher beschädigt",
   keyCreate: "Schlüssel für {id} erstellen",
   keyMissingHelp: "{id} ist geschützt, aber diese App besitzt den zugehörigen Schlüssel nicht. Importieren Sie die Schlüsselsicherung. Wenn der Schlüssel verloren ist und die Firmware des Ziels noch läuft, erstellen Sie einen neuen Schlüssel und setzen Sie ihn über das Mesh.",
   keyFingerprint: "Fingerprint {fp}",

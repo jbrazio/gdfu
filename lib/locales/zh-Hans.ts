@@ -115,6 +115,7 @@ export const zhHans: Record<MessageKey, string> = {
   keyStatusProtected: "受保护",
   keyStatusMissing: "缺少密钥",
   keyStatusWrong: "密钥错误",
+  keyStatusDamaged: "密钥存储已损坏",
   keyCreate: "为 {id} 创建密钥",
   keyMissingHelp: "{id} 受保护，但此应用没有其密钥。请导入密钥备份。如果密钥已丢失且目标的固件仍可运行，请创建新密钥并通过 mesh 进行设置。",
   keyFingerprint: "指纹 {fp}",

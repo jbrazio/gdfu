@@ -28,6 +28,7 @@ const KEY_STATUS: Record<KeyStatus, { label: MessageKey; color: string }> = {
   protected: { label: "keyStatusProtected", color: "success.main" },
   missing: { label: "keyStatusMissing", color: "warning.main" },
   wrong: { label: "keyStatusWrong", color: "error.main" },
+  damaged: { label: "keyStatusDamaged", color: "error.main" },
 };
 
 export function TargetSection({

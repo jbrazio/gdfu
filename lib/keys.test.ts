@@ -195,6 +195,7 @@ test("the create key screen shows the fingerprint but no key and no mesh command
 test("keyStatus gives one status for each target", () => {
   const status = (caps: number, storedKey: Uint8Array | null, fp: Uint8Array | null = null, proxyAuth = true) =>
     keyStatus({ caps, storedKey, fingerprint: fp, proxyAuth });
+  const otherFp = Uint8Array.of(9, 9, 9, 9);
   const match = Uint8Array.of(0x10, 0x6f, 0x7a, 0xcf);
   assert.equal(status(0, null), "none");
   assert.equal(status(1, null), "none");
@@ -202,7 +203,8 @@ test("keyStatus gives one status for each target", () => {
   assert.equal(status(2, null), "missing");
   assert.equal(status(3, key), "protected", "before the selection the fingerprint is not known");
   assert.equal(status(3, key, match), "protected");
-  assert.equal(status(3, key, new Uint8Array(4)), "wrong", "a node with damaged key slots sends a zero fingerprint");
+  assert.equal(status(3, key, otherFp), "wrong");
+  assert.equal(status(3, key, new Uint8Array(4)), "damaged", "a node with damaged key slots sends a zero fingerprint");
   assert.equal(status(0, key, null, false), null, "a released proxy does not say if the node has a key");
 });
 

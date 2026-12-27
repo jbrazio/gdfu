@@ -115,6 +115,7 @@ export const fr: Record<MessageKey, string> = {
   keyStatusProtected: "Protégée",
   keyStatusMissing: "Clé manquante",
   keyStatusWrong: "Clé incorrecte",
+  keyStatusDamaged: "Stockage de la clé endommagé",
   keyCreate: "Créer une clé pour {id}",
   keyMissingHelp: "{id} est protégée, mais cette application ne possède pas sa clé. Importez la sauvegarde de la clé. Si la clé est perdue et que le firmware de la cible fonctionne encore, créez une nouvelle clé et définissez-la via le mesh.",
   keyFingerprint: "Empreinte {fp}",

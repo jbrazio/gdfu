@@ -171,6 +171,7 @@ Create a separate key for every node. Android keeps the keys encrypted with the 
 | Protected | The target has a key and the app has one for it. |
 | Key missing | The target has a key that the app does not have. Import the backup file. |
 | Wrong key | The key in the app is not the key on the target. The app checks this after you select the target. |
+| Key storage damaged | The target cannot read its own key and refuses all radio updates. Set the key on the node again. The app checks this after you select the target. |
 | No key | The target has no key. If the app stores a key for it, the app refuses the update. This status appears only when the app stores at least one key. |
 
 ### Back up, replace or remove a key

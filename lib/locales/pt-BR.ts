@@ -115,6 +115,7 @@ export const ptBR: Record<MessageKey, string> = {
   keyStatusProtected: "Protegido",
   keyStatusMissing: "Chave ausente",
   keyStatusWrong: "Chave incorreta",
+  keyStatusDamaged: "Armazenamento da chave danificado",
   keyCreate: "Criar chave para {id}",
   keyMissingHelp: "{id} está protegido, mas este aplicativo não tem a chave correspondente. Importe o backup da chave. Se a chave foi perdida e o firmware do destino ainda funciona, crie uma nova chave e defina-a pela mesh.",
   keyFingerprint: "Fingerprint {fp}",
