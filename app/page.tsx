@@ -71,6 +71,7 @@ export default function Home() {
   const [proxyStorage, setProxyStorage] = useState<ProxyStorage | null>(null);
 
   const [keys, setKeys] = useState<KeyMap>(new Map());
+  const [keyStoreError, setKeyStoreError] = useState<unknown>(null);
   const [keysOpen, setKeysOpen] = useState(false);
   const [proxyAuth, setProxyAuth] = useState(false);
   const [selectedFingerprint, setSelectedFingerprint] = useState<Uint8Array | null>(null);
@@ -259,7 +260,20 @@ export default function Home() {
     discoverTimeout.current = setTimeout(stopDiscovery, DISCOVERY_DURATION_MS);
   }, [discovering, stopDiscovery]);
 
-  const reloadKeys = useCallback(async (): Promise<void> => setKeys(await keyStore.list()), []);
+  const reloadKeys = useCallback(async (): Promise<void> => {
+    try {
+      setKeys(await keyStore.list());
+      setKeyStoreError(null);
+      setSessionError((error: unknown) => (error instanceof AppError && error.key === "errKeysUnreadable" ? null : error));
+    } catch (error) {
+      setKeyStoreError(error);
+      throw error;
+    }
+  }, []);
+  const openKeys = useCallback((): void => {
+    setKeysOpen(true);
+    void reloadKeys().catch(() => undefined); // the dialog shows keyStoreError
+  }, [reloadKeys]);
   // Only for the labels and the key screen: an update reads the store itself and stops on an error.
   useEffect(() => void reloadKeys().catch(setSessionError), [reloadKeys]);
 
@@ -328,6 +342,7 @@ export default function Home() {
       await probe.current;
       key = await keyStore.get(selectedTarget.targetId);
     } catch (error) {
+      setKeyStoreError(error);
       setSessionError(error);
       return;
     } finally {
@@ -500,14 +515,16 @@ export default function Home() {
           onSelect={setSelectedTarget}
           onStartDiscovery={startDiscovery}
           keys={keys}
+          keysUnreadable={keyStoreError !== null}
           proxyAuth={proxyAuth}
           selectedFingerprint={selectedFingerprint}
-          onManageKeys={() => setKeysOpen(true)}
+          onManageKeys={openKeys}
         />
         <KeyDialog
           open={keysOpen}
           targetId={selectedTarget?.targetId ?? null}
-          keyMissing={selectedKeyStatus === "missing"}
+          keyMissing={keyStoreError === null && selectedKeyStatus === "missing"}
+          storeError={keyStoreError}
           keys={keys}
           onChanged={reloadKeys}
           onClose={() => setKeysOpen(false)}
@@ -526,7 +543,7 @@ export default function Home() {
           onStart={handleStartDfu}
           onCancel={handleCancelDfu}
           onFlashAnother={() => reset("flashAnother")}
-          onManageKeys={() => setKeysOpen(true)}
+          onManageKeys={openKeys}
         />
         <Typography component="footer" variant="caption" color="text.secondary" align="center">
           {t("version", { version: process.env.NEXT_PUBLIC_RELEASE_VERSION ?? "unknown" })}

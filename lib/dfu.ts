@@ -550,6 +550,10 @@ export class DfuSession {
         if ((auth.caps & CAP_AUTH) === 0) {
           throw new DfuFailure("errNodeNoKey", { id });
         }
+        // No valid key slot on the node: it refuses every update until a key is set again.
+        if (auth.fingerprint.every((byte) => byte === 0)) {
+          throw new DfuFailure("errNodeKeyDamaged", { id });
+        }
         const expected = fingerprint(key);
         if (!sameBytes(auth.fingerprint, expected)) {
           throw new DfuFailure("errWrongKey", { id, actual: hex(auth.fingerprint), expected: hex(expected) });

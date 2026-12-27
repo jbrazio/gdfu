@@ -70,6 +70,8 @@ function CommandPanel({ help, command }: { help: string; command: string }): Rea
   return (
     <Stack spacing={1}>
       <Typography variant="body2">{help}</Typography>
+      <Typography variant="body2">{t("keyCableHelp")}</Typography>
+      <Typography variant="body2">{t("keyCableOnly")}</Typography>
       <Box sx={{ fontFamily: "monospace", fontSize: 13, p: 1, borderRadius: 1, bgcolor: "action.hover", wordBreak: "break-all", userSelect: "all" }}>
         {command}
       </Box>
@@ -88,6 +90,7 @@ export function KeyDialog({
   targetId,
   keyMissing,
   keys,
+  storeError,
   onChanged,
   onClose,
 }: {
@@ -96,11 +99,14 @@ export function KeyDialog({
   targetId: number | null;
   keyMissing: boolean;
   keys: KeyMap;
+  /** Why the store cannot be read, or null. With an error, `keys` says nothing about the stored keys. */
+  storeError: unknown;
   onChanged: () => Promise<void>;
   onClose: () => void;
 }): React.ReactElement {
   const t = useT();
   const errorText = useErrorText();
+  const unreadable = storeError !== null;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [command, setCommand] = useState<{ id: number; remove: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -185,6 +191,14 @@ export function KeyDialog({
       }
     });
 
+  const reset = (): Promise<void> =>
+    run(async () => {
+      if (window.confirm(t("keysResetConfirm"))) {
+        await keyStore.reset();
+        await onChanged();
+      }
+    });
+
   const storedKey = command ? keys.get(command.id) : undefined;
 
   return (
@@ -195,10 +209,18 @@ export function KeyDialog({
           <Typography variant="body2" color="text.secondary">{t("keysHelp")}</Typography>
           {!isNativeBleRuntime() && <Alert severity="warning">{t("keysBrowserWarning")}</Alert>}
           {targetId !== null && keyMissing && !keys.has(targetId) && (
-            <Alert severity="info">{t("keyMissingHelp", { id: hexId(targetId) })}</Alert>
+            <Alert severity="info">{t("keyMissingHelp", { id: hexId(targetId) })} {t("keyCableOnly")}</Alert>
           )}
 
-          {targetId !== null && !keys.has(targetId) && !draft && (
+          {unreadable && (
+            <Alert
+              severity="error"
+              action={<Button color="inherit" size="small" disabled={busy} onClick={() => void reset()}>{t("keysReset")}</Button>}
+            >
+              {errorText(storeError)}
+            </Alert>
+          )}
+          {!unreadable && targetId !== null && !keys.has(targetId) && !draft && (
             <Button variant="contained" disabled={busy} onClick={() => newDraft(targetId, false)}>
               {t("keyCreate", { id: hexId(targetId) })}
             </Button>
@@ -240,7 +262,7 @@ export function KeyDialog({
           )}
 
           <Typography variant="subtitle2">{t("keysStored")}</Typography>
-          {keys.size === 0 && <Typography variant="body2" color="text.secondary">{t("keysNone")}</Typography>}
+          {!unreadable && keys.size === 0 && <Typography variant="body2" color="text.secondary">{t("keysNone")}</Typography>}
           {[...keys].map(([id, key]) => (
             <Box key={id} sx={{ border: 1, borderColor: "divider", borderRadius: 1, p: 1 }}>
               <Typography variant="body2" sx={{ fontFamily: "monospace", fontWeight: 600 }}>{hexId(id)}</Typography>
@@ -269,7 +291,7 @@ export function KeyDialog({
         />
       </DialogContent>
       <DialogActions sx={{ flexWrap: "wrap" }}>
-        <Button disabled={busy} onClick={() => fileInput.current?.click()}>{t("keysImport")}</Button>
+        <Button disabled={busy || unreadable} onClick={() => fileInput.current?.click()}>{t("keysImport")}</Button>
         <Button disabled={busy || keys.size === 0} onClick={() => void run(async () => void (await saveTextFile("gdfu-keys.json", formatKeyFile(keys))))}>
           {t("keysExport")}
         </Button>

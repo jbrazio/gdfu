@@ -39,7 +39,7 @@ const PHASE_LABEL: Record<DfuProgress["phase"], MessageKey> = {
 };
 
 /** Errors that the user solves on the key screen, for example with an import. */
-const KEY_ERRORS: MessageKey[] = ["errKeyMissing", "errNodeNoKey", "errWrongKey"];
+const KEY_ERRORS: MessageKey[] = ["errKeyMissing", "errNodeNoKey", "errWrongKey", "errNodeKeyDamaged", "errKeysUnreadable"];
 
 function formatElapsed(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000);

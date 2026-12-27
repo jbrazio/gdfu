@@ -66,8 +66,13 @@ export class KeyStore {
   constructor(private readonly backend: KeyBackend) {}
 
   async list(): Promise<KeyMap> {
-    const text = await this.backend.getItem(ITEM);
-    return text === null ? new Map() : parseKeyFile(text);
+    try {
+      const text = await this.backend.getItem(ITEM);
+      return text === null ? new Map() : parseKeyFile(text);
+    } catch (error) {
+      const reason = error instanceof AppError ? { key: error.key } : error instanceof Error ? error.message : String(error);
+      throw new AppError("errKeysUnreadable", { reason });
+    }
   }
 
   async get(targetId: number): Promise<Uint8Array | null> {
@@ -87,12 +92,26 @@ export class KeyStore {
     return this.change((all) => all.delete(targetId));
   }
 
+  /** Empties the store, but only when it cannot be read: a readable store keeps its keys. */
+  reset(): Promise<void> {
+    return this.queue(async () => {
+      const readable = await this.list().then(() => true, () => false);
+      if (!readable) {
+        await this.backend.setItem(ITEM, formatKeyFile(new Map()));
+      }
+    });
+  }
+
   private change(edit: (all: KeyMap) => unknown): Promise<void> {
-    const result = this.last.then(async () => {
+    return this.queue(async () => {
       const all = await this.list();
       edit(all);
       await this.backend.setItem(ITEM, formatKeyFile(all));
     });
+  }
+
+  private queue(task: () => Promise<void>): Promise<void> {
+    const result = this.last.then(task);
     this.last = result.catch(() => undefined);
     return result;
   }

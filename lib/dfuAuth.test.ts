@@ -186,7 +186,7 @@ test("the session refuses before START when key, node and proxy do not agree", a
     ["no key, protected node", {}, null, "errKeyMissing"],
     ["key, released proxy", { hasAuth: false }, KEY, "errProxyNoAuth"],
     ["wrong key", { key: challengeOf(5) }, KEY, "errWrongKey"],
-    ["node with damaged key slots", { key: null }, KEY, "errWrongKey"],
+    ["node with damaged key slots", { key: null }, KEY, "errNodeKeyDamaged"],
     ["TARGET_AUTH all zero", { targetAuth: () => new Uint8Array(25) }, KEY, "errTargetAuth"],
     ["TARGET_AUTH too short", { targetAuth: () => new Uint8Array(24).fill(1) }, KEY, "errTargetAuth"],
     ["TARGET_AUTH empty", { targetAuth: () => new Uint8Array(0) }, KEY, "errTargetAuth"],

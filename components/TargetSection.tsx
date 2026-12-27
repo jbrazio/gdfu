@@ -39,6 +39,7 @@ export function TargetSection({
   onSelect,
   onStartDiscovery,
   keys,
+  keysUnreadable,
   proxyAuth,
   selectedFingerprint,
   onManageKeys,
@@ -51,6 +52,8 @@ export function TargetSection({
   onSelect: (target: DiscoveredTarget) => void;
   onStartDiscovery: () => void;
   keys: KeyMap;
+  /** The store cannot be read: show no key status instead of a wrong one. */
+  keysUnreadable: boolean;
   /** The proxy can relay authenticated updates and reports which targets hold a key. */
   proxyAuth: boolean;
   /** Fingerprint in the beacon of the selected target; null while unknown. */
@@ -69,7 +72,7 @@ export function TargetSection({
 
   const hasResults = targets.length > 0;
   const statusOf = (target: DiscoveredTarget): KeyStatus | null =>
-    keyStatus({
+    keysUnreadable ? null : keyStatus({
       caps: target.caps ?? 0,
       storedKey: keys.get(target.targetId) ?? null,
       fingerprint: selectedTarget?.targetId === target.targetId ? selectedFingerprint : null,

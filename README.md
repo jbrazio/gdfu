@@ -153,6 +153,7 @@ You need a proxy, a target bootloader and target firmware that support device ke
 2. In GDFU, discover the target, select it, and open **Device keys**.
 3. Select **Create key** and save the backup file. The app shows the command for the node only after that.
 4. In your mesh app, log in to the target as administrator and send the command. The node rejects it while the administrator password is still the default.
+   If you have the node at hand, send the command over its serial console, by USB or UART, instead. This is the recommended way. After that, nobody can change or remove the key over the mesh, not even with the administrator password.
 5. Compare the fingerprint in the reply with the one in GDFU. They must be the same.
 6. Delete the command from the history of the mesh app, because it contains the key.
 
@@ -175,27 +176,32 @@ Create a separate key for every node. Android keeps the keys encrypted with the 
 ### Back up, replace or remove a key
 
 - **Back up.** **Export keys** saves all keys in one file, and **Import keys** reads it on another device. Anyone who has the file can update your targets, so store it safely.
-- **Replace.** In **Device keys**, select **Replace key**, save the new backup and send the command. The app keeps using the old key until you confirm the fingerprint from the node's reply. A node accepts six different keys in its lifetime.
-- **Remove.** Select **Remove protection** and send `set gdfu.key none` to the node. Discover the target again. When it no longer reports a key, select **Forget key**. The app does not forget the key on its own, because a forged beacon could then trick it into sending unencrypted firmware.
+- **Replace.** In **Device keys**, select **Replace key**, save the new backup and send the command. The app keeps using the old key until you confirm the fingerprint from the node's reply. A node accepts three keys over the mesh and three over a cable in its lifetime.
+- **Remove.** Select **Remove protection** and send `set gdfu.key none` to the node. Discover the target again. When it no longer reports a key, select **Forget key**. The app does not forget the key on its own, because a forged beacon could then trick it into sending unencrypted firmware. Before you forget a key, check the node with `get gdfu.key`.
+- **Cable only.** A node that answers `ERR: cable only` got its key over a cable. Send every later `set gdfu.key` command to it over the serial console.
 
 ### Recovery
 
 | Situation | What to do |
 | --- | --- |
 | The update failed and you have the key | Update again with the same key. After a cancelled update the app waits up to about 35 seconds for the target. |
-| You lost the key and the firmware still runs | Create a new key and set it over the mesh. |
+| You lost the key and the firmware still runs | Create a new key and set it over the mesh. If the node answers `ERR: cable only`, use its serial console. |
 | You lost the key and the target has no firmware | Only physical access helps. Connect the target by USB or SWD. |
-| All six keys are used | The last key keeps working and you can still remove it. A new key needs a UICR erase over SWD. |
-| You no longer want protection | Send `set gdfu.key none`, then select **Forget key**. |
+| All three mesh keys are used | The last key keeps working and you can still remove it. Set a new key over the serial console. |
+| All three cable keys are used | The last key keeps working and you can still remove it over the cable. A new key needs a UICR erase over SWD. |
+| The app reports a damaged key storage on the target | Set the key on the node again. |
+| The app cannot read its stored keys | It blocks all updates. Restart the app. If that does not help, select **Reset key store** in **Device keys** and import your backup. |
+| You no longer want protection | Send `set gdfu.key none`, over the serial console if the key was set over a cable. Then select **Forget key**. |
 
 ### What a key does not protect against
 
 - Someone can still jam the radio link and interrupt an update. The target then has no firmware until an update succeeds.
 - Someone who records a valid update start that never reached the target can replay it for up to 60 seconds. That can erase the firmware, but it cannot install other firmware.
 - USB updates stay open, and someone who holds the node can probably read its key.
-- A lost phone exposes the keys it stores. Replace them over the mesh.
-- The key travels to the node in a mesh message. Someone who recorded that message and later gets the mesh private key of the node or the administrator can read the device key.
-- A mesh administrator can replace or remove the key. Use a strong administrator password.
+- A lost phone exposes the keys it stores. Replace the key on each of those nodes.
+- The key proves who sent the update, not that the firmware is genuine. If someone changed a release or a download, you install it with a valid key.
+- A key that you set over the mesh travels in a mesh message. Someone who recorded that message and later gets the mesh private key of the node or the administrator can read the device key.
+- A mesh administrator can replace or remove a key that was set over the mesh. Set the key over a cable to prevent this, and use a strong administrator password.
 - The target accepts any firmware version from an app with the key, including older ones.
 - Proxy replies are not authenticated, so a fake target can make the app report success. Check that the node runs the new firmware.
 

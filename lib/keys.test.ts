@@ -13,6 +13,7 @@ import {
   setKeyCommand,
   type KeyBackend,
 } from "./keys";
+import { MESSAGES } from "./i18n";
 import { probeTargetAuth } from "./dfu";
 import { GDFU_CHAR_UUIDS, type GdfuBle } from "./bluetooth";
 import { NewKeyPanel } from "@/components/KeyDialog";
@@ -23,6 +24,7 @@ import { NewKeyPanel } from "@/components/KeyDialog";
 const ID = 0x01020304;
 const key = Uint8Array.from({ length: 16 }, (_, i) => i);
 const other = Uint8Array.from({ length: 16 }, (_, i) => 0xa0 + i);
+const isUnreadable = (error: unknown) => (error as { key?: string }).key === "errKeysUnreadable";
 const isKeyFileError = (error: unknown) => (error as { key?: string }).key === "errKeyFile";
 
 function memory(): KeyBackend & { items: Map<string, string> } {
@@ -117,8 +119,43 @@ test("a store that cannot be read throws, so that no plain update can start", as
   const backend = memory();
   await new KeyStore(backend).set(ID, key);
   for (const name of backend.items.keys()) backend.items.set(name, "damaged");
-  await assert.rejects(new KeyStore(backend).get(ID), isKeyFileError);
-  await assert.rejects(new KeyStore(backend).set(ID, other), isKeyFileError);
+  await assert.rejects(new KeyStore(backend).get(ID), isUnreadable);
+  await assert.rejects(new KeyStore(backend).get(5), isUnreadable, "also for a target without a key");
+  await assert.rejects(new KeyStore(backend).set(ID, other), isUnreadable);
+  await assert.rejects(new KeyStore(backend).remove(ID), isUnreadable);
+  const locked = new KeyStore({ getItem: async () => Promise.reject(new Error("keystore locked")), setItem: backend.setItem });
+  await assert.rejects(locked.get(ID), isUnreadable, "a platform error is not an empty store");
+});
+
+test("a reset repairs only an unreadable store, then an import works again", async () => {
+  const backend = memory();
+  const store = new KeyStore(backend);
+  await store.set(ID, key);
+  const backup = formatKeyFile(await store.list());
+  await store.reset();
+  assert.deepEqual(await store.get(ID), key, "a readable store keeps its keys");
+  for (const name of backend.items.keys()) backend.items.set(name, "damaged");
+  await store.reset();
+  assert.equal((await store.list()).size, 0);
+  await store.merge(parseKeyFile(backup));
+  assert.deepEqual(await store.get(ID), key);
+});
+
+test("the key screen offers the reset only for an unreadable store and never calls it empty", () => {
+  const dialog = readFileSync("components/KeyDialog.tsx", "utf8");
+  assert.equal(dialog.match(/keyStore\.reset\(/g)?.length, 1);
+  assert.match(dialog, /window\.confirm\(t\("keysResetConfirm"\)\)\) \{\s*await keyStore\.reset\(\)/);
+  assert.match(dialog, /\{unreadable && \([\s\S]*?onClick=\{\(\) => void reset\(\)\}/);
+  assert.match(dialog, /\{!unreadable && keys\.size === 0 && /);
+  assert.match(dialog, /\{!unreadable && targetId !== null && !keys\.has\(targetId\) && !draft/);
+});
+
+test("the text for a target without a key asks for a check on the node before a forget", () => {
+  for (const [locale, messages] of Object.entries(MESSAGES)) {
+    assert.match(messages.errNodeNoKey, /get gdfu\.key/, locale);
+    assert.match(messages.keyForgetOffer, /get gdfu\.key/, locale);
+    assert.match(messages.keyCableOnly, /ERR: cable only/, locale);
+  }
 });
 
 test("a new key gives its command only after the backup is saved and the key is stored", async () => {
