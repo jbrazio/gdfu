@@ -46,7 +46,7 @@ import { bootloaderKeepsRadioDfu, checkCompatibility, forceFinish, sessionVerifi
 import type { FirmwareImage } from "@/lib/firmware";
 import type { ProxyStorage } from "@/lib/proxyFiles";
 import { AppError, useT } from "@/lib/i18n";
-import { resetScope, type ResetCause } from "@/lib/reset";
+import { resetScope, storeUsedChallenge, type ResetCause } from "@/lib/reset";
 import { theme } from "@/theme";
 
 export default function Home() {
@@ -373,9 +373,7 @@ export default function Home() {
         } else {
           erasedTargets.current.delete(selectedTarget.targetId);
         }
-        if (value.usedChallenge) {
-          usedChallenges.current.set(selectedTarget.targetId, value.usedChallenge);
-        }
+        storeUsedChallenge(usedChallenges.current, selectedTarget.targetId, value.usedChallenge);
         if (value.phase === "success" || value.phase === "unverified" || value.phase === "failed" || value.phase === "cancelled") {
           sessionRef.current = null;
         }

@@ -43,6 +43,9 @@ assert.match(page, /onFlashAnother=\{\(\) => reset\("flashAnother"\)\}/);
 // Every reset retires the session, so a reconnect never resumes it.
 assert.match(page, /const reset = useCallback\(\(cause: ResetCause\): void => \{[^}]*sessionRef\.current\?\.retire\(\);/);
 
+// "Try again" waits only for a challenge that a session used (storeUsedChallenge, tested in dfuAuth.test.ts).
+assert.match(page, /storeUsedChallenge\(usedChallenges\.current, selectedTarget\.targetId, value\.usedChallenge\)/);
+
 // The fingerprint probe writes SELECT_TARGET. It must not run during a session, and a session waits for it.
 assert.match(page, /if \(!ble \|\| probeId === null \|\| discovering \|\| preparing\.current \|\| sessionRef\.current\) \{\s*return;\s*\}[^}]*probe\.current = probeTargetAuth/);
 assert.match(page, /await probe\.current;[\s\S]*new DfuSession\(/);

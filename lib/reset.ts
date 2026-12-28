@@ -15,3 +15,12 @@ export function resetScope(cause: ResetCause): { image: boolean; proxy: boolean 
     proxy: cause !== "flashAnother",
   };
 }
+
+/** Keeps the challenge that a session reports, so that "Try again" can wait for a different one. */
+export function storeUsedChallenge(stored: Map<number, Uint8Array>, targetId: number, used: Uint8Array | null): void {
+  if (used) {
+    stored.set(targetId, used);
+  } else {
+    stored.delete(targetId); // no START sent yet, or the target refused it: no session to wait for
+  }
+}
