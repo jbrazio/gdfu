@@ -219,6 +219,7 @@ export const ko: Record<MessageKey, string> = {
   dfuErr6: "시퀀스 또는 오프셋 불일치",
   dfuErr7: "재시도 한도 초과 또는 시간 초과",
   dfuErr8: "이미지 메타데이터, 보드 또는 범위가 유효하지 않음. 무선으로는 애플리케이션 package 또는 _s140 SoftDevice package를 전송하십시오. bootloader 전용 package(_nosd)는 USB 전용입니다",
+  dfuErr8SoftDevice: "대상이 SoftDevice package(_s140)를 거부했습니다. 대상의 bootloader가 2026.11.3 이전 버전일 가능성이 높으며, 이 경우 무선으로 업데이트할 수 없습니다. USB로 _nosd package를 사용하여 업데이트한 후 firmware를 다시 flash하십시오",
   dfuErr9: "이미지 해시/CRC가 유효하지 않음",
   dfuErr10: "이미지 메타데이터 또는 보드 불일치",
   dfuErr11: "flash 실패",

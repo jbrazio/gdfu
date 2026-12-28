@@ -204,8 +204,12 @@ export function errorText(code: number): Message {
  * Bootloaders before code 14 NACK every rejected START with code 2, mostly
  * because a failed run's session is still open (30 s idle timeout). The app
  * already blocks real profile mismatches before START, so say that instead.
+ * Bootloaders before 2026.11.3 accept only applications and NACK a SoftDevice package with code 8.
  */
-export function startErrorText(code: number): Message {
+export function startErrorText(code: number, hasSoftDevice = false): Message {
+  if (code === 8 && hasSoftDevice) {
+    return { key: "dfuErr8SoftDevice" };
+  }
   return code === 2 ? errorText(14) : errorText(code);
 }
 
@@ -551,7 +555,7 @@ export class DfuSession {
 
   private startFailure(frame: ProxyStatusFrame | null): DfuFailure {
     return frame
-      ? new DfuFailure("errStartFailed", { reason: startErrorText(frame.lastError) })
+      ? new DfuFailure("errStartFailed", { reason: startErrorText(frame.lastError, (this.options.sdSize ?? 0) > 0) })
       : new DfuFailure("errStartTimeout");
   }
 

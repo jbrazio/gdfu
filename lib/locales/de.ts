@@ -219,6 +219,7 @@ export const de: Record<MessageKey, string> = {
   dfuErr6: "Sequenz- oder Offset-Abweichung",
   dfuErr7: "Wiederholungslimit erschöpft oder Zeitüberschreitung",
   dfuErr8: "Image-Metadaten, Board oder Bereich ungültig; über Funk ein Anwendungspaket oder ein _s140-SoftDevice-Paket senden, reine Bootloader-Pakete (_nosd) sind nur für USB",
+  dfuErr8SoftDevice: "das Ziel hat das SoftDevice-Paket (_s140) abgelehnt; sein Bootloader ist wahrscheinlich älter als 2026.11.3 und kann nicht über Funk aktualisiert werden. Aktualisieren Sie ihn über USB mit dem _nosd-Paket und flashen Sie danach die Firmware erneut",
   dfuErr9: "Image-Hash/CRC ungültig",
   dfuErr10: "Image-Metadaten oder Board stimmen nicht überein",
   dfuErr11: "Flash-Fehler",

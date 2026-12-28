@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file. Format inspired
 - After a short update, the app no longer reports that the target fell back into its bootloader when the new firmware started correctly.
 - "Try again" no longer waits about 45 seconds when the target refused to start the update and nothing was erased.
 - When an update fails after the target may have erased its firmware, the failed screen now says so and explains that you must flash firmware before you can use the target again. Before, this warning appeared only after a cancelled update.
+- When a target refuses an _s140 package at the start, the app now explains that its bootloader is probably older than 2026.11.3 and needs a USB update. Before, it told you to send an _s140 package, even though you had.
 
 ## [2026.12.77] - 2026-12-25
 
