@@ -40,6 +40,8 @@ export const BOOT_VERIFY_TIMEOUT_MS = 20000;
 /** Bootloader update: reboot window + SoftDevice swap + bootloader copy + beacons. */
 export const BOOTLOADER_VERIFY_TIMEOUT_MS = 60000;
 const DISCOVERY_POLL_MS = 1000;
+/** GDFU_PROXY_DISCOVERY_TTL_MS on every proxy: an entry starts at this TTL when a beacon arrives. */
+const DISCOVERY_TTL_MS = 15000;
 /** Two 5 s beacon intervals: a target sends no beacons during a session, so its entry can expire. */
 const BEACON_WAIT_MS = 10000;
 /** A protected target closes a dropped session after 30 s and beacons a new challenge within 5 s. */
@@ -618,6 +620,9 @@ export class DfuSession {
         }
       }
 
+      // The target sends no beacons during a session, so every earlier beacon is older than this.
+      const startedAt = Date.now();
+
       // 4. INIT packet: first DATA write, with response, wait for confirm.
       this.progress("init", 0, 0);
       await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.dataStream, toArrayBuffer(chunks[0]));
@@ -695,9 +700,9 @@ export class DfuSession {
       // retries before it resets. The beacon ID is MAC-derived, so it
       // survives that reboot: an image that
       // fails to start drops the target back into the bootloader and the same
-      // ID reappears in DISCOVERY. The pre-session entry has long drained by
-      // now (START's ~9 s erase wait + streaming exceed the proxy's 15 s
-      // discovery TTL), so any live entry is a fresh post-reboot beacon.
+      // ID reappears in DISCOVERY. After a short update the proxy can still
+      // hold the pre-session entry (15 s TTL), so only an entry whose beacon
+      // arrived after START is a post-reboot beacon.
       const verifyDeadline =
         Date.now() +
         (this.options.bootVerifyTimeoutMs ??
@@ -710,7 +715,10 @@ export class DfuSession {
             await this.link.readCharacteristic(GDFU_CHAR_UUIDS.discovery),
           );
           const beacon = entries.find(
-            (entry) => entry.targetId === target.targetId && entry.ttlSeconds > 0,
+            (entry) =>
+              entry.targetId === target.targetId &&
+              entry.ttlSeconds > 0 &&
+              Date.now() - (DISCOVERY_TTL_MS - entry.ttlSeconds * 1000) >= startedAt,
           );
           // A GDFU bootloader must come back beaconing, and with the board it was
           // built for (the beacon carries the running bootloader's board ID).

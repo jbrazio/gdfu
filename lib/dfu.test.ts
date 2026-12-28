@@ -110,6 +110,8 @@ class FakeBle {
 
 /** Live discovery entry for target id 1, as read before the session starts. */
 const liveDiscovery = () => new DataView(new Uint8Array([1, 0, 0, 0, 1, 1, 196, 0, 5]).buffer);
+/** The same entry just after a new beacon: the proxy starts it at its full 15 s TTL. */
+const freshDiscovery = () => new DataView(new Uint8Array([1, 0, 0, 0, 1, 1, 196, 0, 15]).buffer);
 const emptyDiscovery = () => new DataView(new Uint8Array([0]).buffer);
 
 /** Live for the pre-SELECT check, then `after` for every boot-verify poll. */
@@ -197,7 +199,7 @@ test("DfuSession reports success only after the target's reboot window", async (
 test("DfuSession fails when the target falls back into its bootloader", async () => {
   const ble = new FakeBle();
   // Same target ID beaconing again after the reboot: the image did not start.
-  discoveryAfterSelection(liveDiscovery)(ble);
+  discoveryAfterSelection(freshDiscovery)(ble);
   const phases: DfuProgress[] = [];
   const session = new DfuSession(ble as unknown as GdfuBle, {
     target,
@@ -211,9 +213,41 @@ test("DfuSession fails when the target falls back into its bootloader", async ()
   assert.equal(phases.at(-1)?.phase, "failed");
 });
 
+for (const expectBeacon of [false, true]) {
+  test(`the boot check ignores the pre-session discovery entry (expectBeacon ${expectBeacon})`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+    const beaconAt = Date.now() - 3000;
+    const ble = new FakeBle();
+    let staleReads = 0;
+    // The proxy keeps the last beacon before the session for 15 s; the target sends no other beacon.
+    ble.readCharacteristic = async () => {
+      const ttl = Math.floor((15000 - (Date.now() - beaconAt)) / 1000);
+      if (ttl < 0) {
+        return emptyDiscovery();
+      }
+      staleReads += 1;
+      return new DataView(new Uint8Array([1, 0, 0, 0, 1, 1, 196, 0, ttl]).buffer);
+    };
+    const phases: DfuProgress[] = [];
+    let done = false;
+    let error: { key?: string } | undefined;
+    void new DfuSession(ble as unknown as GdfuBle, {
+      target, initData, appData, expectBeacon, ...(expectBeacon && { sdSize: 128, blSize: 64 }),
+      onProgress: (value) => phases.push(value),
+    }).run().catch((cause) => (error = cause)).finally(() => (done = true));
+    while (!done) {
+      await new Promise((resolve) => setImmediate(resolve));
+      t.mock.timers.tick(50);
+    }
+    assert.ok(staleReads > 1, "the boot check saw the old entry");
+    assert.equal(error?.key, expectBeacon ? "errBootloaderNotBack" : undefined);
+    assert.equal(phases.at(-1)?.phase, expectBeacon ? "failed" : "success");
+  });
+}
+
 test("DfuSession treats a returning beacon as success after a bootloader update", async () => {
   const ble = new FakeBle();
-  discoveryAfterSelection(liveDiscovery)(ble);
+  discoveryAfterSelection(freshDiscovery)(ble);
   const phases: DfuProgress[] = [];
   const session = new DfuSession(ble as unknown as GdfuBle, {
     target,
@@ -247,8 +281,8 @@ test("DfuSession fails a bootloader update whose target never beacons again", as
   await assert.rejects(session.run(), /bootloader update not confirmed/);
 });
 
-/** Live entry for target 1 whose proxy appends the beacon board byte (newer proxies). */
-const liveDiscoveryWithBoard = (board: number) => () => new DataView(new Uint8Array([1, 0, 0, 0, 1, 1, 196, 0, 5, board]).buffer);
+/** Fresh entry for target 1 whose proxy appends the beacon board byte (newer proxies). */
+const freshDiscoveryWithBoard = (board: number) => () => new DataView(new Uint8Array([1, 0, 0, 0, 1, 1, 196, 0, 15, board]).buffer);
 
 /** The proxy reports the target's FINISH NACK: image failed validation in flash. */
 class FinishNackBle extends FakeBle {
@@ -265,7 +299,7 @@ class FinishNackBle extends FakeBle {
 
 test("bootloader update passes both checks: validated in flash, then back with the expected board", async () => {
   const ble = new FakeBle();
-  discoveryAfterSelection(liveDiscoveryWithBoard(1))(ble);
+  discoveryAfterSelection(freshDiscoveryWithBoard(1))(ble);
   const phases: DfuProgress[] = [];
   await new DfuSession(ble as unknown as GdfuBle, {
     target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, expectedBoard: 1,
@@ -280,7 +314,7 @@ test("bootloader update passes both checks: validated in flash, then back with t
 
 test("bootloader update fails the reboot check when another board's bootloader answers", async () => {
   const ble = new FakeBle();
-  discoveryAfterSelection(liveDiscoveryWithBoard(3))(ble);
+  discoveryAfterSelection(freshDiscoveryWithBoard(3))(ble);
   const phases: DfuProgress[] = [];
   const run = new DfuSession(ble as unknown as GdfuBle, {
     target, initData, appData, sdSize: 128, blSize: 64, expectBeacon: true, expectedBoard: 1,
@@ -372,7 +406,7 @@ test("a retired session cannot abort a new transfer on the reused BLE object", a
   // Capacitor keeps one GdfuBle across disconnect/reconnect; the target keeps beaconing, so the
   // old application session would see errBootFallback and ABORT on its first verify poll.
   const ble = new FakeBle();
-  ble.readCharacteristic = async () => liveDiscovery();
+  ble.readCharacteristic = async () => freshDiscovery();
   const old = new DfuSession(ble as unknown as GdfuBle, {
     target, initData, appData, bootVerifyTimeoutMs: 1000,
     onProgress: (value) => {
@@ -511,7 +545,7 @@ test("DfuSession reports a target that stays silent, and cancel works during the
 test("progress carries the session's package kind for the result text", async () => {
   const runKind = async (options: { sdSize?: number; blSize?: number; expectBeacon?: boolean }) => {
     const ble = new FakeBle();
-    discoveryAfterSelection(options.expectBeacon ? liveDiscovery : emptyDiscovery)(ble);
+    discoveryAfterSelection(options.expectBeacon ? freshDiscovery : emptyDiscovery)(ble);
     const phases: DfuProgress[] = [];
     await new DfuSession(ble as unknown as GdfuBle, {
       target, initData, appData, bootVerifyTimeoutMs: 50, ...options, onProgress: (value) => phases.push(value),
@@ -699,7 +733,7 @@ for (const forceBootloader of [false, true]) {
 }
 
 test("forced bootloader downgrade succeeds without a GFSK beacon and fails if one returns", async () => {
-  for (const [discovery, expectFailure] of [[emptyDiscovery, false], [liveDiscovery, true]] as const) {
+  for (const [discovery, expectFailure] of [[emptyDiscovery, false], [freshDiscovery, true]] as const) {
     const ble = new FakeBle();
     discoveryAfterSelection(discovery)(ble);
     const run = new DfuSession(ble as unknown as GdfuBle, {
