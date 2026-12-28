@@ -25,6 +25,8 @@ class FakeProxy {
   challenge: () => Uint8Array = () => bytes(auth.challenge);
   /** Result of each START: 0 accepts it, another value is the NACK code. */
   startCodes: number[] = [];
+  /** Time until the answer to each START; 0 when not set. */
+  startDelays: number[] = [];
   /** Overrides the TARGET_AUTH value. */
   targetAuth: (() => Uint8Array) | null = null;
   live: () => boolean = () => true;
@@ -83,7 +85,11 @@ class FakeProxy {
       const code = this.startCodes.shift() ?? 0;
       this.confirmed = 0;
       this.selected = code === 0;
-      return this.emit(code === 0 ? ProxyState.Streaming : ProxyState.Error, code);
+      const delay = this.startDelays.shift() ?? 0;
+      const answer = (): void => this.emit(code === 0 ? ProxyState.Streaming : ProxyState.Error, code);
+      if (delay > 0) setTimeout(answer, delay);
+      else answer();
+      return;
     }
     const open = this.confirmed > 0;
     this.selected = data[0] === 1;
@@ -247,6 +253,30 @@ test("a second NACK 16 is an error and never an erase warning", async (t) => {
     assert.equal(ble.commands(2).length, 2);
     assert.equal(progress.at(-1)?.startSent, alreadyErased, "only an earlier session can have erased it");
     assert.equal(progress.at(-1)?.usedChallenge, null, "a refused START does not use the challenge");
+  }
+});
+
+/** The proxy repeats the same sealed START; its last try goes out after 60.8 s, when the 60 s challenge is old. */
+test("NACK 16 late in the START wait: a new challenge, a new seal and one retry", async (t) => {
+  let begin = 0;
+  const ble = Object.assign(new FakeProxy(), { startCodes: [16], startDelays: [60_900] });
+  ble.challenge = () => challengeOf(Date.now() - begin < 60_000 ? 1 : 2);
+  const { progress } = await run(t, ble, { key: KEY }, () => (begin ||= Date.now()));
+  assert.equal(progress.at(-1)?.phase, "success");
+  assert.equal(ble.commands(2).length, 2);
+  assert.ok(sealedWith(ble.commands(2)[0], challengeOf(1)));
+  assert.ok(sealedWith(ble.commands(2)[1], challengeOf(2)));
+  assert.notEqual(nonceOf(ble.commands(2)[0]), nonceOf(ble.commands(2)[1]));
+});
+
+test("a late NACK 16 keeps the erase warning", async (t) => {
+  // The target can accept a try, lose the ACK, close the session after 30 s and refuse a later try.
+  for (const [delay, startSent] of [[20_000, false], [45_700, true]] as const) {
+    const ble = Object.assign(new FakeProxy(), { startCodes: [16, 16, 16], startDelays: [delay] });
+    const { error, progress } = await run(t, ble, { key: KEY });
+    assert.equal(error, "errStartFailed");
+    assert.equal(ble.commands(2).length, 2, "one retry only");
+    assert.equal(progress.at(-1)?.startSent, startSent, `NACK 16 after ${delay} ms`);
   }
 });
 

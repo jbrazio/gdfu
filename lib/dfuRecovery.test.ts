@@ -23,6 +23,13 @@ assert.match(dfuSection, /verifyBootUnconfirmed/);
 assert.match(dfuSection, /dfuUnverifiedBootloader/);
 assert.doesNotMatch(dfuSection, /errForcedUnverified/);
 
+// START can take about 2 minutes: the card says that the proxy still tries, and Cancel stays available.
+assert.match(dfuSection, /phase === "starting"[\s\S]*t\([^)]*"dfuStarting"/);
+assert.match(dfuSection, /onClick=\{onCancel\} disabled=\{validating\}/);
+assert.match(dfuSection, /progress\?\.retrying \? "dfuRetrying"/);
+// Without a FINISH ACK the text must not say that the image passed validation.
+assert.match(dfuSection, /progress\?\.validated \? "dfuUnverifiedBootloader" : "dfuUnverifiedFinish"/);
+
 // Reset causes. A lost link keeps the selected firmware; the user's Disconnect, a new scan or
 // connect start fresh. "Flash another target" keeps the proxy connected and its details.
 assert.deepEqual(resetScope("linkLost"), { image: false, proxy: true });

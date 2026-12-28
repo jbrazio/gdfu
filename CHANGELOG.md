@@ -11,6 +11,8 @@ All notable changes to this project are documented in this file. Format inspired
 
 ### Fixed
 
+- On a weak radio link, updates no longer stop while the proxy can still succeed. The app waits up to about 2 minutes for the target to start the update, and up to about 30 seconds each time the target goes silent during the transfer or at the end. The screen shows that the proxy is still trying, and you can cancel until all the data is sent. ESP32 proxies older than 2026.12.4 stop trying to start the update after 30 seconds.
+- If the target's final confirmation gets lost, the app checks whether the target went back to its bootloader. If it cannot tell, it asks you to check the version on the node instead of reporting a failure.
 - After a short update, the app no longer reports that the target fell back into its bootloader when the new firmware started correctly.
 
 ## [2026.12.77] - 2026-12-25

@@ -48,6 +48,40 @@ const BEACON_WAIT_MS = 10000;
 const CHALLENGE_WAIT_MS = 45000;
 /** NACK 16 with the correct key: the challenge changed, so wait for the next beacon. */
 const NEXT_BEACON_MS = 6000;
+/**
+ * Longest time from START_DFU to Streaming or an error status. The ESP32 proxy (gdfu-proxy
+ * src/main.cpp, src/gdfu_config.h) and the Companion Bootloader (gdfu-bootloader
+ * src/proxy/gdfu_proxy.c) use the same values:
+ *   START: GDFU_MAX_RETRIES (5) tries with a 15 s ACK window, 200 ms between tries = 75.8 s
+ *   SET_TX_POWER: 5 tries of 10 s, but the proxy ends its session 30 s after the START ACK
+ *     (GDFU_PROXY_SESSION_TIMEOUT_MS) and reports error 4 = 30 s
+ *   margin for the time on air, the proxy loop and the BLE notification = 5 s
+ * ESP32 proxies before 2026.12.4-rc4 stop earlier: they report error 4 after 30 s without a START ACK.
+ * Change this value together with the proxy retries.
+ */
+export const START_TIMEOUT_MS = 5 * 15000 + 4 * 200 + 30000 + 5000; // 110.8 s
+/**
+ * Longest wait for DATA progress and for the FINISH ACK. Every proxy closes its session and reports
+ * error 4 when it hears no ACK for 30 s (GDFU_PROXY_SESSION_TIMEOUT_MS), and so does the target
+ * (GDFU_SESSION_TIMEOUT_MS). 30 s + 2 s margin, so that error 4 arrives first.
+ * Until then error 13 is not final:
+ *   DATA: the proxy reports it after each round of tries (5 x 2 s up to 2026.12.3, 40 x 100 ms from
+ *     2026.12.4), keeps the chunks and starts the next round by itself.
+ *   FINISH: the proxy stops after one round (5 x 2 s) but keeps the session, so the app sends FINISH again.
+ */
+export const PROXY_SESSION_WAIT_MS = 30000 + 2000;
+/**
+ * Time between two FINISH commands: one round of the proxy (5 x 2 s) + 0.5 s. STATUS keeps the old error 13
+ * during a round, and a FINISH that arrives before the end of the round is refused.
+ */
+const FINISH_RESEND_MS = 5 * 2000 + 500;
+/** Silence after which the screen says that the proxy still tries. A normal answer takes less than 1 s. */
+const RETRY_NOTICE_MS = 3000;
+/** Proxy error codes: session expired, and no answer over radio. */
+const ERROR_SESSION = 4;
+const ERROR_RADIO = 13;
+/** A target closes a silent session after this time. From then on it treats a repeated START as a new one. */
+const TARGET_SESSION_MS = 30000;
 /** NACK codes that an authenticated START can recover from. */
 const NACK_BUSY = 14;
 const NACK_AUTH = 16;
@@ -113,7 +147,7 @@ export type DfuPhase =
   /** FINISH acknowledged (image validated in flash); waiting for the reboot check. */
   | "verifying"
   | "success"
-  /** Validated in flash, but a forced update's reboot cannot be confirmed over radio. */
+  /** Complete as far as the app knows, but not confirmed: no FINISH ACK (validated is false), or no reboot check for a forced update. */
   | "unverified"
   | "failed"
   | "cancelled";
@@ -128,6 +162,8 @@ export interface DfuProgress {
   totalBytes: number;
   /** First confirmation: the target ACKed FINISH, so CRC16 (and marker, unless forced) passed in flash. */
   validated: boolean;
+  /** No answer from the target for some seconds; the proxy still tries. */
+  retrying: boolean;
   /** START was sent, now or by an earlier session (alreadyErased), so the firmware may be erased. */
   startSent: boolean;
   /** Challenge of the last authenticated START that the target did not refuse; pass it to a retry. */
@@ -278,6 +314,9 @@ export class DfuSession {
   /** Set once the target ACKs FINISH; every later snapshot (success or failure) carries it. */
   private validated = false;
 
+  /** Set while the proxy repeats DATA or FINISH without an answer. */
+  private retrying = false;
+
   /** Set just before FINISH is written; from then on the target may accept the image at any moment. */
   private finishSent = false;
 
@@ -342,6 +381,7 @@ export class DfuSession {
       imageBytes: Math.min(imageBytes, this.options.appData.length),
       totalBytes: this.options.appData.length,
       validated: this.validated,
+      retrying: this.retrying,
       startSent: this.startSent,
       usedChallenge: this.usedChallenge,
       bootloaderUpdate: (this.options.sdSize ?? 0) > 0 || (this.options.blSize ?? 0) > 0,
@@ -394,6 +434,40 @@ export class DfuSession {
       }
     }
     return null;
+  }
+
+  /**
+   * waitForStatus for DATA and FINISH, for PROXY_SESSION_WAIT_MS. It continues after error 13 while the
+   * proxy has the session; a closed session has no accepted bytes. `onSilence` runs one time.
+   */
+  private async waitWhileProxyTries(
+    predicate: (frame: ProxyStatusFrame) => boolean,
+    onSilence: () => void,
+    onRadioError: () => Promise<void> = async () => undefined,
+  ): Promise<ProxyStatusFrame | null> {
+    const deadline = Date.now() + PROXY_SESSION_WAIT_MS;
+    const noticeAt = Date.now() + RETRY_NOTICE_MS;
+    try {
+      for (;;) {
+        const frame = await this.waitForStatus(predicate, (this.retrying ? deadline : noticeAt) - Date.now());
+        const radioError = frame?.state === ProxyState.Error && frame.lastError === ERROR_RADIO && frame.acceptedBytes > 0;
+        if (frame && !radioError) {
+          return frame;
+        }
+        if (Date.now() >= deadline) {
+          return null;
+        }
+        if (!this.retrying) {
+          this.retrying = true;
+          onSilence();
+        }
+        if (radioError) {
+          await onRadioError();
+        }
+      }
+    } finally {
+      this.retrying = false;
+    }
   }
 
   /** Waits, but stops at once when the session is cancelled or retired. */
@@ -464,10 +538,13 @@ export class DfuSession {
     const erasedBefore = this.startSent;
     this.startSent = true;
     this.progress("starting", 0, 0);
+    const sentAt = Date.now();
     await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.StartDfu, payload));
-    const frame = await this.waitForStatus((status) => status.state === ProxyState.Streaming, 25000);
-    if (frame?.state === ProxyState.Error && frame.lastError === NACK_AUTH) {
-      this.startSent = erasedBefore; // the target checks the tag first: this START erased nothing
+    const frame = await this.waitForStatus((status) => status.state === ProxyState.Streaming, START_TIMEOUT_MS);
+    // The target checks the tag first, so NACK 16 means that this START erased nothing. A late one proves
+    // nothing: the target can accept a try, lose the ACK, close the session and refuse the next try.
+    if (frame?.state === ProxyState.Error && frame.lastError === NACK_AUTH && Date.now() - sentAt < TARGET_SESSION_MS) {
+      this.startSent = erasedBefore;
     }
     return frame;
   }
@@ -626,9 +703,9 @@ export class DfuSession {
       // 4. INIT packet: first DATA write, with response, wait for confirm.
       this.progress("init", 0, 0);
       await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.dataStream, toArrayBuffer(chunks[0]));
-      const initAck = await this.waitForStatus(
+      const initAck = await this.waitWhileProxyTries(
         (frame) => frame.confirmedBytes >= chunks[0].length,
-        5000,
+        () => this.progress("init", 0, 0),
       );
       if (!initAck || initAck.state === ProxyState.Error) {
         throw initAck ? new DfuFailure("errInitRejected", { reason: errorText(initAck.lastError) }) : new DfuFailure("errInitNoAck");
@@ -656,7 +733,10 @@ export class DfuSession {
             sentBytes += chunk.length;
           }
           await Promise.all(burst);
-          const frame = await this.waitForStatus((status) => status.confirmedBytes > confirmed, 6000);
+          const frame = await this.waitWhileProxyTries(
+            (status) => status.confirmedBytes > confirmed,
+            () => this.progress("streaming", confirmed, sentBytes),
+          );
           if (!frame) {
             throw new DfuFailure(
               "errStalled",
@@ -679,19 +759,31 @@ export class DfuSession {
       this.throwIfCancelled();
       this.finishSent = true;
       this.progress("finishing", confirmed, sentBytes);
-      await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(
-        Command.FinishDfu,
-        this.options.forceBootloader ? new Uint8Array([FINISH_FORCE_BOOTLOADER]).buffer : undefined,
-      ));
-      const finished = await this.waitForStatus(
+      let finishAt = 0;
+      const sendFinish = async (): Promise<void> => {
+        if (Date.now() - finishAt < FINISH_RESEND_MS) {
+          return;
+        }
+        finishAt = Date.now();
+        await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(
+          Command.FinishDfu,
+          this.options.forceBootloader ? new Uint8Array([FINISH_FORCE_BOOTLOADER]).buffer : undefined,
+        ));
+      };
+      await sendFinish();
+      // The proxy repeats FINISH with the same sequence, so a target that accepted it only sends its ACK again.
+      const finished = await this.waitWhileProxyTries(
         (frame) => frame.state === ProxyState.Idle && frame.lastError === 0,
-        15000,
+        () => this.progress("finishing", confirmed, sentBytes),
+        sendFinish,
       );
-      if (!finished || finished.state !== ProxyState.Idle) {
-        throw finished ? new DfuFailure("errPostvalidation", { reason: errorText(finished.lastError) }) : new DfuFailure("errFinishNoAck");
+      if (finished?.state === ProxyState.Error && finished.lastError !== ERROR_SESSION && finished.lastError !== ERROR_RADIO) {
+        throw new DfuFailure("errPostvalidation", { reason: errorText(finished.lastError) }); // the target refused the image
       }
-      // First confirmation done: the image passed the target's checks in flash.
-      this.validated = true;
+      // First confirmation: the image passed the target's checks in flash. Without an ACK the target can
+      // have accepted FINISH, sent ACKs for 12 s and restarted, or it never heard FINISH. Then the boot
+      // check can prove a failure, but silence is no proof of success.
+      this.validated = finished?.state === ProxyState.Idle;
       this.progress("verifying", confirmed, sentBytes);
 
       // 7. Boot verify (second confirmation). The proxy's IDLE only proves the target ACKed FINISH
@@ -748,6 +840,11 @@ export class DfuSession {
           // transfer the target has already validated.
         }
         await sleep(Math.min(DISCOVERY_POLL_MS, Math.max(0, verifyDeadline - Date.now())));
+      }
+      if (!this.validated) {
+        // No beacon, or a beacon that the old bootloader can also send.
+        this.progress("unverified", confirmed, sentBytes);
+        return;
       }
       if (expectBeacon && !bootloaderBack) {
         if (this.options.forceBootloader) {
