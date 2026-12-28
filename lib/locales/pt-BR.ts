@@ -49,6 +49,7 @@ export const ptBR: Record<MessageKey, string> = {
   keepNear: "Mantenha o celular perto do proxy até a atualização terminar.",
   dfuValidating: "Firmware enviado por completo. Aguardando o dispositivo validar a imagem e reiniciar; isso pode levar até 40 segundos.",
   dfuWaiting: "O destino precisa encerrar a sessão anterior antes que a atualização possa recomeçar. Isso leva até cerca de 35 segundos.",
+  dfuStarting: "O proxy repete o comando de início até o destino responder. Com um enlace de rádio fraco, isso leva até cerca de 2 minutos.",
   dfuCancelled: "Atualização cancelada. O dispositivo mantém o firmware atual.",
   dfuCancelledErased: "Atualização cancelada. O firmware do alvo pode ter sido apagado. O alvo permanece em modo bootloader: é necessário gravar um firmware antes de voltar a usá-lo.",
   dfuSuccess: "Firmware gravado e verificado. O destino reiniciou com o novo aplicativo.",

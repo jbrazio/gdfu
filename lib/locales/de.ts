@@ -49,6 +49,7 @@ export const de: Record<MessageKey, string> = {
   keepNear: "Halten Sie das Telefon in der Nähe des Proxys, bis das Update abgeschlossen ist.",
   dfuValidating: "Firmware vollständig übertragen. Warten auf die Validierung des Images und den Neustart des Geräts; dies kann bis zu 40 Sekunden dauern.",
   dfuWaiting: "Das Ziel muss seine vorherige Sitzung beenden, bevor das Update erneut starten kann. Dies dauert bis zu etwa 35 Sekunden.",
+  dfuStarting: "Der Proxy wiederholt den Startbefehl, bis das Ziel antwortet. Bei einer schwachen Funkverbindung dauert dies bis zu etwa 2 Minuten.",
   dfuCancelled: "Update abgebrochen. Das Gerät behält seine aktuelle Firmware.",
   dfuCancelledErased: "Update abgebrochen. Die Firmware des Ziels ist möglicherweise gelöscht. Das Ziel bleibt im Bootloader-Modus: Sie müssen Firmware flashen, bevor Sie es wieder verwenden können.",
   dfuSuccess: "Firmware geflasht und verifiziert. Das Ziel wurde mit der neuen Anwendung neu gestartet.",

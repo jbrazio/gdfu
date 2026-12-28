@@ -49,6 +49,7 @@ export const zhHans: Record<MessageKey, string> = {
   keepNear: "更新完成前，请将手机保持在 proxy 附近。",
   dfuValidating: "Firmware 已全部发送。正在等待设备校验映像并重启，最长可能需要 40 秒。",
   dfuWaiting: "目标必须先结束上一会话，然后才能重新开始更新。此过程最多约需 35 秒。",
+  dfuStarting: "proxy 会重复发送启动命令，直到目标响应。无线链路较弱时，此过程最多约需 2 分钟。",
   dfuCancelled: "更新已取消。设备将保留当前 firmware。",
   dfuCancelledErased: "更新已取消。目标的 firmware 可能已被擦除。目标保持在 bootloader 模式：必须刷写 firmware 后才能再次使用。",
   dfuSuccess: "Firmware 已写入并通过校验。目标已重启并运行新应用程序。",

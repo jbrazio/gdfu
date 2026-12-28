@@ -209,9 +209,9 @@ export function DfuSection({
           </Stack>
         )}
 
-        {phase === "waiting" && (
+        {(phase === "waiting" || phase === "starting") && (
           <Alert severity="info" icon={<CircularProgress size={20} />} role="status">
-            {t("dfuWaiting")}
+            {t(phase === "starting" ? "dfuStarting" : "dfuWaiting")}
           </Alert>
         )}
         {phase === "finishing" && (

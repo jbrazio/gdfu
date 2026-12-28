@@ -9,6 +9,10 @@ All notable changes to this project are documented in this file. Format inspired
 - Device keys protect a target against updates from other people. The new Device keys screen creates a key for a target, saves a backup and shows the mesh command that sets the key on the node. You can also import, export, replace and forget keys, and the target list shows the key status of each target. If you have the node at hand, you can set the key over its serial console, and nobody can then change it over the mesh. If the app cannot read its stored keys, it blocks updates and offers a reset of the key store.
 - Updates to a target with a device key are authenticated and encrypted. The app refuses the update, before anything is erased, when the key is missing or wrong, when the node has no key, or when the proxy is too old. After a cancelled update, "Try again" waits until the target is ready, for up to about 35 seconds. This needs the matching proxy and bootloader updates. Targets without a key update as before.
 
+### Fixed
+
+- On a weak radio link, the app now waits for as long as the proxy tries to start the update, up to about 2 minutes. Before, it reported a failure after 25 seconds while the proxy could still succeed. The screen shows that the proxy is still trying, and you can cancel at any time.
+
 ## [2026.12.77] - 2026-12-25
 
 ### Fixed

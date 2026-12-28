@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 
 import {
   Command,
   DfuSession,
+  START_TIMEOUT_MS,
   encodeCommand,
   encodeStartPayload,
   errorText,
@@ -103,7 +104,7 @@ class FakeBle {
     };
   }
 
-  private emit(frame: ProxyStatusFrame): void {
+  protected emit(frame: ProxyStatusFrame): void {
     this.statusListener?.(frame);
   }
 }
@@ -658,6 +659,103 @@ test("DfuSession reads STATUS after notification silence", async () => {
 
   assert.equal(frame?.confirmedBytes, 1);
   assert.equal(ble.statusReads, 1);
+});
+
+/** The proxy answers START only after `answerMs`: Streaming, or an error when `code` is not 0. */
+class SlowStartBle extends FakeBle {
+  linkLost = false;
+
+  constructor(private readonly answerMs: number, private readonly code = 0) {
+    super();
+  }
+
+  async writeCharacteristic(uuid: string, value: ArrayBuffer, withoutResponse = false): Promise<void> {
+    if (uuid !== GDFU_CHAR_UUIDS.command || new Uint8Array(value)[0] !== Command.StartDfu) {
+      return super.writeCharacteristic(uuid, value, withoutResponse);
+    }
+    this.writes.push({ uuid, withoutResponse, bytes: [...new Uint8Array(value)] });
+    setTimeout(() => this.emit({
+      state: this.code ? ProxyState.Error : ProxyState.Streaming,
+      acceptedBytes: 0, confirmedBytes: 0, lastError: this.code, ackRssi: null,
+    }), this.answerMs);
+  }
+
+  async readStatus(): Promise<ProxyStatusFrame> {
+    if (this.linkLost) throw new Error("GATT server is disconnected");
+    return super.readStatus();
+  }
+}
+
+/** Runs a session with a mocked clock. `at` runs one time, 40 s after START. Times count from START. */
+async function runSlowStart(t: TestContext, ble: SlowStartBle, at: (session: DfuSession) => void = () => undefined) {
+  discoveryAfterSelection(emptyDiscovery)(ble);
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  const progress: DfuProgress[] = [];
+  const phaseAt: Partial<Record<DfuProgress["phase"], number>> = {};
+  let begin = 0;
+  const session: DfuSession = new DfuSession(ble as unknown as GdfuBle, {
+    target, initData, appData, bootVerifyTimeoutMs: 10,
+    onProgress: (value) => {
+      progress.push(value);
+      if (value.phase === "starting") {
+        begin = Date.now();
+        setTimeout(() => at(session), 40_000);
+      }
+      phaseAt[value.phase] ??= Date.now() - begin;
+    },
+  });
+  let endedAt = -1;
+  let error: unknown;
+  void session.run().catch((cause) => (error = cause)).then(() => (endedAt = Date.now() - begin));
+  while (endedAt < 0) {
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(50);
+  }
+  t.mock.timers.reset();
+  return { progress, phaseAt, endedAt, error };
+}
+
+test("START: the session waits for as long as the proxy can try", async (t) => {
+  // 105.8 s: the last START try and then the 30 s session limit of the proxy.
+  for (const answerMs of [60_000, 105_800]) {
+    const { progress, phaseAt } = await runSlowStart(t, new SlowStartBle(answerMs));
+    assert.equal(progress.at(-1)?.phase, "success", `answer after ${answerMs} ms`);
+    assert.ok(phaseAt.init! >= answerMs && phaseAt.init! <= answerMs + 100, `${phaseAt.init} ms`);
+  }
+});
+
+test("START: an error status ends the wait immediately", async (t) => {
+  const { error, endedAt } = await runSlowStart(t, new SlowStartBle(40_000, 13));
+  assert.equal((error as { key?: string }).key, "errStartFailed");
+  assert.ok(endedAt >= 40_000 && endedAt <= 40_150, `${endedAt} ms`);
+});
+
+test("START: cancel ends the wait immediately and sends ABORT", async (t) => {
+  const ble = new SlowStartBle(100_000);
+  const { progress, endedAt } = await runSlowStart(t, ble, (session) => session.cancel());
+  assert.equal(progress.at(-1)?.phase, "cancelled");
+  assert.ok(endedAt >= 40_000 && endedAt <= 40_150, `${endedAt} ms`);
+  assert.deepEqual(commandsOf(ble), [3, 1, 2, 3]);
+});
+
+test("START: a disconnection ends the wait immediately", async (t) => {
+  // The app retires the session on the disconnect event.
+  const retired = new SlowStartBle(100_000);
+  const quiet = await runSlowStart(t, retired, (session) => session.retire());
+  assert.ok(quiet.endedAt >= 40_000 && quiet.endedAt <= 40_150, `${quiet.endedAt} ms`);
+  assert.deepEqual(commandsOf(retired), [3, 1, 2], "no command after the disconnection");
+
+  // The event can be late: then the next STATUS read fails.
+  const lost = new SlowStartBle(100_000);
+  const failed = await runSlowStart(t, lost, () => (lost.linkLost = true));
+  assert.match(String(failed.error), /disconnected/);
+  assert.ok(failed.phaseAt.failed! <= 45_500, `${failed.phaseAt.failed} ms`);
+});
+
+test("START: no answer is a timeout after the full time", async (t) => {
+  const { error, phaseAt } = await runSlowStart(t, new SlowStartBle(1_000_000));
+  assert.equal((error as { key?: string }).key, "errStartTimeout");
+  assert.ok(phaseAt.failed! >= START_TIMEOUT_MS && phaseAt.failed! <= START_TIMEOUT_MS + 150, `${phaseAt.failed} ms`);
 });
 
 test("START rejection code 2 reads as busy target, not profile mismatch", () => {

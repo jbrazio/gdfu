@@ -46,6 +46,19 @@ const BEACON_WAIT_MS = 10000;
 const CHALLENGE_WAIT_MS = 45000;
 /** NACK 16 with the correct key: the challenge changed, so wait for the next beacon. */
 const NEXT_BEACON_MS = 6000;
+/**
+ * Longest time from START_DFU to Streaming or an error status. The ESP32 proxy (gdfu-proxy
+ * src/main.cpp, src/gdfu_config.h) and the Companion Bootloader (gdfu-bootloader
+ * src/proxy/gdfu_proxy.c) use the same values:
+ *   START: GDFU_MAX_RETRIES (5) tries with a 15 s ACK window, 200 ms between tries = 75.8 s
+ *   SET_TX_POWER: 5 tries of 10 s, but the proxy ends its session 30 s after the START ACK
+ *     (GDFU_PROXY_SESSION_TIMEOUT_MS) and reports error 4 = 30 s
+ *   margin for the time on air, the proxy loop and the BLE notification = 5 s
+ * Change this value together with the proxy retries.
+ */
+export const START_TIMEOUT_MS = 5 * 15000 + 4 * 200 + 30000 + 5000; // 110.8 s
+/** A target closes a silent session after this time. From then on it treats a repeated START as a new one. */
+const TARGET_SESSION_MS = 30000;
 /** NACK codes that an authenticated START can recover from. */
 const NACK_BUSY = 14;
 const NACK_AUTH = 16;
@@ -462,10 +475,13 @@ export class DfuSession {
     const erasedBefore = this.startSent;
     this.startSent = true;
     this.progress("starting", 0, 0);
+    const sentAt = Date.now();
     await this.link.writeCharacteristic(GDFU_CHAR_UUIDS.command, encodeCommand(Command.StartDfu, payload));
-    const frame = await this.waitForStatus((status) => status.state === ProxyState.Streaming, 25000);
-    if (frame?.state === ProxyState.Error && frame.lastError === NACK_AUTH) {
-      this.startSent = erasedBefore; // the target checks the tag first: this START erased nothing
+    const frame = await this.waitForStatus((status) => status.state === ProxyState.Streaming, START_TIMEOUT_MS);
+    // The target checks the tag first, so NACK 16 means that this START erased nothing. A late one proves
+    // nothing: the target can accept a try, lose the ACK, close the session and refuse the next try.
+    if (frame?.state === ProxyState.Error && frame.lastError === NACK_AUTH && Date.now() - sentAt < TARGET_SESSION_MS) {
+      this.startSent = erasedBefore;
     }
     return frame;
   }

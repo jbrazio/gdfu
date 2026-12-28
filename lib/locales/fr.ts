@@ -49,6 +49,7 @@ export const fr: Record<MessageKey, string> = {
   keepNear: "Gardez le téléphone à proximité du proxy jusqu'à la fin de la mise à jour.",
   dfuValidating: "Firmware entièrement envoyé. En attente de la validation de l'image et du redémarrage de l'appareil ; cela peut prendre jusqu'à 40 secondes.",
   dfuWaiting: "La cible doit terminer sa session précédente avant que la mise à jour puisse reprendre. Cela prend jusqu'à 35 secondes environ.",
+  dfuStarting: "Le proxy répète la commande de démarrage jusqu'à ce que la cible réponde. Avec une liaison radio faible, cela prend jusqu'à 2 minutes environ.",
   dfuCancelled: "Mise à jour annulée. L'appareil conserve son firmware actuel.",
   dfuCancelledErased: "Mise à jour annulée. Le firmware de la cible a peut-être été effacé. La cible reste en mode bootloader : vous devez flasher un firmware avant de pouvoir la réutiliser.",
   dfuSuccess: "Firmware flashé et vérifié. La cible a redémarré sur la nouvelle application.",

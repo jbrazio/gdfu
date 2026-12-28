@@ -65,6 +65,7 @@ const enGB = {
   keepNear: "Keep the phone near the proxy until the update finishes.",
   dfuValidating: "All firmware sent. Waiting for the device to validate the image and restart; this can take up to 40 seconds.",
   dfuWaiting: "The target must finish its previous session before the update can start again. This takes up to about 35 seconds.",
+  dfuStarting: "The proxy repeats the start command until the target answers. On a weak radio link this takes up to about 2 minutes.",
   dfuCancelled: "Update cancelled. The device keeps its current firmware.",
   dfuCancelledErased: "Update cancelled. The target's firmware may be erased. The target stays in bootloader mode, so you must flash firmware before you can use it again.",
   dfuSuccess: "Firmware flashed and verified. The target has rebooted into the new application.",
