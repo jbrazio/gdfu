@@ -53,6 +53,7 @@ export const es: Record<MessageKey, string> = {
   dfuRetrying: "El destino no responde. El proxy sigue intentándolo durante un máximo de 30 segundos.",
   dfuCancelled: "Actualización cancelada. El dispositivo conserva su firmware actual.",
   dfuCancelledErased: "Actualización cancelada. Es posible que el firmware del destino se haya borrado. El destino permanece en modo bootloader: debe grabar un firmware antes de volver a utilizarlo.",
+  dfuErased: "Es posible que el firmware del destino se haya borrado. El destino permanece en modo bootloader: debe grabar un firmware antes de volver a utilizarlo.",
   dfuSuccess: "Firmware grabado y verificado. El destino se ha reiniciado con la nueva aplicación.",
   dfuSuccessBootloader: "Bootloader instalado y verificado. Esta actualización borró el firmware: ahora debe volver a grabar el firmware. El destino permanece en modo bootloader y vuelve a aparecer en la lista de destinos.",
   dfuSuccessBootloaderNoRadio: "Bootloader instalado; la imagen superó la validación en el destino. Este bootloader no tiene DFU por radio, por lo que el destino ya no puede verificarse ni actualizarse por radio. Vuelva a grabar el firmware por USB o SWD.",

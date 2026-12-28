@@ -53,6 +53,7 @@ export const ko: Record<MessageKey, string> = {
   dfuRetrying: "대상이 응답하지 않습니다. proxy가 최대 30초 동안 계속 시도합니다.",
   dfuCancelled: "업데이트가 취소되었습니다. 기기는 현재 firmware를 유지합니다.",
   dfuCancelledErased: "업데이트가 취소되었습니다. 대상의 firmware가 지워졌을 수 있습니다. 대상은 bootloader 모드로 유지되므로 다시 사용하려면 firmware를 flash해야 합니다.",
+  dfuErased: "대상의 firmware가 지워졌을 수 있습니다. 대상은 bootloader 모드로 유지되므로 다시 사용하려면 firmware를 flash해야 합니다.",
   dfuSuccess: "Firmware 기록 및 검증이 완료되었습니다. 대상이 새 애플리케이션으로 재부팅되었습니다.",
   dfuSuccessBootloader: "bootloader가 설치되고 검증되었습니다. 이 업데이트로 firmware가 지워졌으므로 이제 firmware를 다시 flash해야 합니다. 대상은 bootloader 모드로 유지되며 대상 목록에 다시 표시됩니다.",
   dfuSuccessBootloaderNoRadio: "bootloader가 설치되었고 이미지가 대상에서 검증을 통과했습니다. 이 bootloader에는 무선 DFU가 없으므로 대상을 더 이상 무선으로 확인하거나 업데이트할 수 없습니다. USB 또는 SWD로 firmware를 다시 flash하십시오.",

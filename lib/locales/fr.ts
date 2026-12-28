@@ -53,6 +53,7 @@ export const fr: Record<MessageKey, string> = {
   dfuRetrying: "La cible ne répond pas. Le proxy poursuit ses tentatives pendant 30 secondes au maximum.",
   dfuCancelled: "Mise à jour annulée. L'appareil conserve son firmware actuel.",
   dfuCancelledErased: "Mise à jour annulée. Le firmware de la cible a peut-être été effacé. La cible reste en mode bootloader : vous devez flasher un firmware avant de pouvoir la réutiliser.",
+  dfuErased: "Le firmware de la cible a peut-être été effacé. La cible reste en mode bootloader : vous devez flasher un firmware avant de pouvoir la réutiliser.",
   dfuSuccess: "Firmware flashé et vérifié. La cible a redémarré sur la nouvelle application.",
   dfuSuccessBootloader: "Bootloader installé et vérifié. Cette mise à jour a effacé le firmware : vous devez maintenant reflasher le firmware. La cible reste en mode bootloader et réapparaît dans la liste des cibles.",
   dfuSuccessBootloaderNoRadio: "Bootloader installé ; l'image a passé la validation sur la cible. Ce bootloader n'a pas de DFU radio, la cible ne peut donc plus être vérifiée ni mise à jour par radio. Reflashez le firmware par USB ou SWD.",
