@@ -214,9 +214,9 @@ export function DfuSection({
             {t(phase === "starting" ? "dfuStarting" : "dfuWaiting")}
           </Alert>
         )}
-        {phase === "finishing" && (
+        {(progress?.retrying || (validating && !progress?.validated)) && (
           <Alert severity="info" icon={<CircularProgress size={20} />} role="status">
-            {t("dfuValidating")}
+            {t(progress?.retrying ? "dfuRetrying" : "dfuValidating")}
           </Alert>
         )}
         {progress?.validated && bootState !== null && (
@@ -241,7 +241,7 @@ export function DfuSection({
         )}
         {phase === "unverified" && (
           <Alert severity="warning">
-            {t("dfuUnverifiedBootloader")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
+            {t(progress?.validated ? "dfuUnverifiedBootloader" : "dfuUnverifiedFinish")} {startedAt !== null && t("tookTime", { time: formatElapsed(elapsedMs) })}
           </Alert>
         )}
         {phase === "cancelled" && (
@@ -261,7 +261,7 @@ export function DfuSection({
         )}
 
         {active ? (
-          <Button variant="outlined" color="error" size="large" fullWidth startIcon={<CloseIcon />} onClick={onCancel} disabled={phase === "finishing" || progress?.validated === true}>
+          <Button variant="outlined" color="error" size="large" fullWidth startIcon={<CloseIcon />} onClick={onCancel} disabled={validating}>
             {t("cancelUpdate")}
           </Button>
         ) : phase === "success" || phase === "unverified" ? (
