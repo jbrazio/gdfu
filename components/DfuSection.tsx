@@ -259,6 +259,7 @@ export function DfuSection({
             {errorText(progress?.error ?? sessionError)}
           </Alert>
         )}
+        {phase === "failed" && progress?.startSent && <Alert severity="warning">{t("dfuErased")}</Alert>}
 
         {active ? (
           <Button variant="outlined" color="error" size="large" fullWidth startIcon={<CloseIcon />} onClick={onCancel} disabled={validating}>

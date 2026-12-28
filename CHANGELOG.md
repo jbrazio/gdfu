@@ -15,6 +15,7 @@ All notable changes to this project are documented in this file. Format inspired
 - If the target's final confirmation gets lost, the app checks whether the target went back to its bootloader. If it cannot tell, it asks you to check the version on the node instead of reporting a failure.
 - After a short update, the app no longer reports that the target fell back into its bootloader when the new firmware started correctly.
 - "Try again" no longer waits about 45 seconds when the target refused to start the update and nothing was erased.
+- When an update fails after the target may have erased its firmware, the failed screen now says so and explains that you must flash firmware before you can use the target again. Before, this warning appeared only after a cancelled update.
 
 ## [2026.12.77] - 2026-12-25
 
