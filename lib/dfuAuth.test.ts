@@ -5,6 +5,7 @@ import vectors from "../tests/test-vectors.json";
 import { deriveKeys, fingerprint, sealImage, sealStart } from "./auth";
 import { GDFU_CHAR_UUIDS, ProxyState, type GdfuBle, type ProxyStatusFrame } from "./bluetooth";
 import { DfuSession, encodeStartPayload, errorText, type DfuProgress, type DfuSessionOptions } from "./dfu";
+import { storeUsedChallenge } from "./reset";
 
 const { auth } = vectors;
 const bytes = (hex: string): Uint8Array => Uint8Array.from(Buffer.from(hex, "hex"));
@@ -397,5 +398,55 @@ test("a cancel during the transfer ends clean when the target refuses ABORT, and
     assert.equal(starts.length, 2);
     assert.ok(starts[1].at - begin >= 30_000);
     assert.ok(sealedWith(ble.commands(2)[1], challengeOf(2)));
+  }
+});
+
+/** Runs a session that ends early, then "Try again" as the page does; returns the time until the second START. */
+async function tryAgainDelay(t: TestContext, ble: FakeProxy, onProgress?: Parameters<typeof run>[3]): Promise<number> {
+  const stored = new Map<number, Uint8Array>();
+  const first = await run(t, ble, { key: KEY }, (value, session) => {
+    storeUsedChallenge(stored, ID, value.usedChallenge);
+    onProgress?.(value, session);
+  });
+  assert.notEqual(first.progress.at(-1)?.phase, "success");
+  const again = Object.assign(new FakeProxy(), { challenge: ble.challenge });
+  let begin = 0;
+  const second = await run(t, again, { key: KEY, usedChallenge: stored.get(ID) }, () => (begin ||= Date.now()));
+  assert.equal(second.progress.at(-1)?.phase, "success");
+  return again.writes.find((w) => w.uuid === GDFU_CHAR_UUIDS.command && w.bytes[0] === 2)!.at - begin;
+}
+
+test("Try again does not wait after the target refused START with NACK 16", async (t) => {
+  const refused = Object.assign(new FakeProxy(), { startCodes: [16, 16] });
+  assert.ok((await tryAgainDelay(t, refused)) < 1000);
+  assert.equal(refused.commands(2).length, 2);
+
+  const cancelled = Object.assign(new FakeProxy(), { startCodes: [16] });
+  const delay = await tryAgainDelay(t, cancelled, (value, session) => {
+    if (value.phase === "waiting") session.cancel();
+  });
+  assert.ok(delay < 1000, "cancel between the two STARTs");
+});
+
+test("Try again waits when the target can still have an open session", async (t) => {
+  const dataFailure = new FakeProxy();
+  dataFailure.writeCharacteristic = async (uuid, value) =>
+    uuid === GDFU_CHAR_UUIDS.dataStream
+      ? dataFailure["emit"](ProxyState.Error, 5)
+      : FakeProxy.prototype.writeCharacteristic.call(dataFailure, uuid, value);
+  const at = (phase: DfuProgress["phase"], action: "cancel" | "retire") => (value: DfuProgress, session: DfuSession) => {
+    if (value.phase === phase) session[action]();
+  };
+  const cases: [string, FakeProxy, Parameters<typeof run>[3]?][] = [
+    ["cancel after an accepted START", new FakeProxy(), at("streaming", "cancel")],
+    ["link loss during DATA", new FakeProxy(), at("streaming", "retire")],
+    ["link loss during START", new FakeProxy(), at("starting", "retire")],
+    ["failure during DATA", dataFailure],
+    ["START without an answer", Object.assign(new FakeProxy(), { startDelays: [1_000_000] })],
+    ["accepted START after one NACK 16", Object.assign(new FakeProxy(), { startCodes: [16] }), at("streaming", "cancel")],
+  ];
+  for (const [name, ble, onProgress] of cases) {
+    const delay = await tryAgainDelay(t, ble, onProgress);
+    assert.ok(delay >= 44_000 && delay < 50_000, `${name}: ${delay} ms`);
   }
 });
