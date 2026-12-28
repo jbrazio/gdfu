@@ -17,6 +17,7 @@ import { MESSAGES } from "./i18n";
 import { probeTargetAuth } from "./dfu";
 import { GDFU_CHAR_UUIDS, type GdfuBle } from "./bluetooth";
 import { NewKeyPanel } from "@/components/KeyDialog";
+import capacitorConfig from "../capacitor.config";
 
 // tsx compiles JSX to React.createElement; Next.js uses the automatic runtime.
 (globalThis as { React?: typeof React }).React = React;
@@ -223,4 +224,8 @@ test("probeTargetAuth selects the target and ignores the data of another one", a
   assert.deepEqual((await probeTargetAuth(ble, 7, 3, 1))?.fingerprint, Uint8Array.of(1, 2, 3, 4));
   assert.deepEqual(writes, [[1, 0, 0, 0, 7]]);
   assert.equal(await probeTargetAuth(ble, 7, 2, 1), null);
+});
+
+test("Capacitor does not log plugin calls, which contain the key", () => {
+  assert.equal(capacitorConfig.loggingBehavior, "none");
 });
