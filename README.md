@@ -22,9 +22,15 @@ GDFU supports firmware updates for the following projects on compatible target h
 | MeshCore | [ZephCore](https://github.com/liquidraver/ZephCore) |
 | Meshtastic | [Meshtastic](https://meshtastic.org/) |
 
+> **Minimum firmware versions:** The firmware on the target must support GDFU so that the `start ota` command can start radio DFU mode remotely. Use these versions or later on nRF52 repeaters:
+>
+> - **LusoFW:** v2026.11.1-rc2. This is a pre-release. The stable release v2026.9.2 does not support GDFU.
+> - **Official MeshCore from meshcore.io:** the first release after v1.19.0. Support is in the `dev` branch, but v1.19.0 does not include it.
+> - **ZephCore:** 1.19.0-zephcore.
+
 The app has a firmware library for these sources. Select a package for the target's exact board and intended role. Support for a firmware family does not mean that every board or release has been tested. GDFU radio updates require compatible hardware, a GDFU target bootloader, and a compatible firmware package.
 
-The Heltec T114 is hardware-tested for GDFU target updates and for use as a Companion Bootloader proxy. See the [bootloader hardware list](https://github.com/jbrazio/gdfu-bootloader#supported-hardware) for other boards and their validation status. A successful software build alone does not confirm that radio updates work on a board.
+See the [target board list](https://github.com/jbrazio/gdfu-bootloader#supported-hardware) and the [Companion Bootloader board list](https://github.com/jbrazio/gdfu-bootloader#companion-bootloader) for supported boards and their validation status. A successful software build alone does not confirm that radio updates work on a board.
 
 ## Before you start
 
@@ -66,7 +72,7 @@ Choose this option if you want your supported personal radio to act as the proxy
 Phone or computer → Bluetooth → Personal radio in companion DFU mode → Radio link → Target
 ```
 
-The special bootloader is called the **GDFU Companion Bootloader**. At present, the Heltec T114 is the only supported personal radio for this option.
+The special bootloader is called the **GDFU Companion Bootloader**. Check the [supported personal radios](https://github.com/jbrazio/gdfu-bootloader#companion-bootloader) before you start.
 
 1. Connect your personal radio to the computer with a USB data cable.
 2. Open the [meshcore.pt bootloader flasher](https://www.meshcore.pt/en/tools/bootloader).
@@ -214,6 +220,14 @@ Create a separate key for every node. Android keeps the keys encrypted with the 
 | --- | --- | --- |
 | Android | Native BLE | An Android device with BLE and the required app permissions. |
 | iOS | Native BLE | An iOS device with BLE and the required app permissions. |
+
+## Projects using GDFU
+
+These are independent projects. For support, use their own repositories.
+
+- [GDFU Updater](https://github.com/recrof/GDFU_updater) is firmware for a portable LoRa board. The board stores firmware packages and updates targets over GDFU, without a laptop on site.
+- [openHop GDFU plugin](https://github.com/recrof/openhop-gdfu-plugin) updates targets from an openHop Repeater dashboard, using one of the repeater's own SX1262 radios.
+- [ZephCore](https://github.com/liquidraver/ZephCore) is MeshCore-compatible firmware built on Zephyr. On nRF52 boards with the GDFU bootloader, its `start ota` command starts radio DFU mode.
 
 ## Technical reference
 
