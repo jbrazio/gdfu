@@ -52,7 +52,9 @@ const NEXT_BEACON_MS = 6000;
  * Longest time from START_DFU to Streaming or an error status. The ESP32 proxy (gdfu-proxy
  * src/main.cpp, src/gdfu_config.h) and the Companion Bootloader (gdfu-bootloader
  * src/proxy/gdfu_proxy.c) use the same values:
- *   START: GDFU_MAX_RETRIES (5) tries with a 15 s ACK window, 200 ms between tries = 75.8 s
+ *   START: GDFU_START_MAX_TX (60) tries with a 1 s ACK window, then 15 s after the last one = about 75 s.
+ *     ESP32 proxies up to 2026.12.4-rc4 and Companion Bootloaders up to 2026.12.4-rc5 send 5 tries with
+ *     a 15 s window, 200 ms between tries = 75.8 s. The value below covers both.
  *   SET_TX_POWER: 5 tries of 10 s, but the proxy ends its session 30 s after the START ACK
  *     (GDFU_PROXY_SESSION_TIMEOUT_MS) and reports error 4 = 30 s
  *   margin for the time on air, the proxy loop and the BLE notification = 5 s
