@@ -219,6 +219,7 @@ export const ptPT: Record<MessageKey, string> = {
   dfuErr6: "sequência ou offset incorrectos",
   dfuErr7: "limite de tentativas esgotado ou tempo limite excedido",
   dfuErr8: "metadados, placa ou intervalo da imagem inválidos; por rádio envie um package de aplicação ou um package SoftDevice _s140, os packages apenas com bootloader (_nosd) são só para USB",
+  dfuErr8SoftDevice: "o alvo recusou o package SoftDevice (_s140); o bootloader é provavelmente anterior à versão 2026.11.3 e não pode ser actualizado por rádio. Actualize-o por USB com o package _nosd e, em seguida, grave novamente o firmware",
   dfuErr9: "hash/CRC da imagem inválido",
   dfuErr10: "metadados da imagem ou placa incompatíveis",
   dfuErr11: "falha de flash",

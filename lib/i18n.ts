@@ -242,6 +242,7 @@ const enGB = {
   dfuErr6: "sequence or offset mismatch",
   dfuErr7: "retry budget exhausted or timeout",
   dfuErr8: "image metadata, board or range invalid; over radio send an application package or an _s140 SoftDevice package, bootloader-only (_nosd) packages are USB only",
+  dfuErr8SoftDevice: "the target refused the SoftDevice package (_s140); its bootloader is probably older than 2026.11.3 and cannot be updated over radio. Update it over USB with the _nosd package, then flash the firmware again",
   dfuErr9: "image hash/CRC invalid",
   dfuErr10: "image metadata or board mismatch",
   dfuErr11: "flash failure",

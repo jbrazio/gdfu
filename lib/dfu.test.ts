@@ -798,6 +798,12 @@ test("START rejection code 2 reads as busy target, not profile mismatch", () => 
   assert.match(translate("en-GB", startErrorText(3).key), /wrong or missing target/);
 });
 
+test("START rejection code 8 for a SoftDevice package points to an old bootloader", () => {
+  assert.deepEqual(startErrorText(8, true), { key: "dfuErr8SoftDevice" });
+  assert.deepEqual(startErrorText(8), { key: "dfuErr8" });
+  assert.match(translate("en-GB", "dfuErr8SoftDevice"), /2026\.11\.3.*USB/);
+});
+
 test("errorText covers the incompatible-bootloader NACK", () => {
   assert.deepEqual(errorText(15), { key: "dfuErr15" });
   assert.match(translate("en-GB", "dfuErr15"), /board and band/);

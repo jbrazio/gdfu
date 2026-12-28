@@ -219,6 +219,7 @@ export const zhHans: Record<MessageKey, string> = {
   dfuErr6: "序列或偏移量不匹配",
   dfuErr7: "重试次数已用尽或超时",
   dfuErr8: "镜像元数据、开发板或范围无效；通过无线请发送应用 package 或 _s140 SoftDevice package，仅含 bootloader 的 package（_nosd）仅限 USB",
+  dfuErr8SoftDevice: "目标拒绝了 SoftDevice package（_s140）；其 bootloader 版本可能早于 2026.11.3，无法通过无线更新。请通过 USB 使用 _nosd package 更新，然后重新刷写 firmware",
   dfuErr9: "镜像哈希/CRC 无效",
   dfuErr10: "镜像元数据或开发板不匹配",
   dfuErr11: "flash 写入失败",
