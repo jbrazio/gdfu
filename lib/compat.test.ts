@@ -25,6 +25,9 @@ const names: [string, number[]][] = [
   ["firmware-seeed_xiao_nrf52840_kit-2.7.0-ota.zip", [6, 7]],
   ["wio_tracker_l1-repeater-e6da09f.zip", [8]],
   ["wio_tracker_l1_1w-repeater-e6da09f.zip", [8]],
+  ["heltec_t096_repeater-2026.12.3_868_s140_6.1.1.zip", [10]],
+  ["heltec_mesh_node_t096-repeater-e6da09f.zip", [10]],
+  ["firmware-heltec-mesh-node-t096-2.7.0-ota.zip", [10]],
   ["gat562_30s-repeater-e6da09f.zip", []],
 ];
 for (const [name, boards] of names) {
@@ -91,6 +94,10 @@ assert.deepEqual(
   { status: "mismatch", reason: "board", expected: "SenseCAP Solar P1", actual: "Heltec T114" },
 );
 assert.deepEqual(checkCompatibility(image("gat562_30s-repeater-e6da09f.zip", 0, 0), target(1)), { status: "unknown" });
+assert.deepEqual(
+  checkCompatibility(image("heltec_mesh_node_t096-repeater-e6da09f.zip", 0, 0), target(1)),
+  { status: "mismatch", reason: "board", expected: "Heltec T096", actual: "Heltec T114" },
+);
 assert.deepEqual(checkCompatibility(image("Heltec_t114_repeater-v1.19.0-a292187.zip", 0, 0), target(0)), { status: "unknown" });
 
 console.log("compat tests passed");

@@ -87,6 +87,7 @@ export const BOARD_NAMES: Record<number, string> = {
   7: "XIAO nRF52840 Sense",
   8: "Wio Tracker L1",
   9: "Heltec V3",
+  10: "Heltec T096",
 };
 
 export interface DiscoveredTarget {

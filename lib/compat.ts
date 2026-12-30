@@ -57,6 +57,7 @@ export const FIRMWARE_BOARD_PATTERNS: ReadonlyArray<{ boards: number[]; pattern:
   { boards: [5], pattern: /rak[_-]?4631/i },
   { boards: [6, 7], pattern: /xiao[_-]?nrf52/i },
   { boards: [8], pattern: /wio[_-]tracker[_-]l1/i },
+  { boards: [10], pattern: /heltec[_-]?(mesh[_-]node[_-])?t096/i },
 ];
 
 /** Beacon board IDs a firmware file name is built for; empty when the name is not recognised. */
