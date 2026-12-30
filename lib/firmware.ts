@@ -453,6 +453,7 @@ const MESHTASTIC_FILES = "https://raw.githubusercontent.com/meshtastic/meshtasti
  */
 export const MESHTASTIC_BOARDS = new Set([
   "heltec-mesh-node-t114", // heltec_t114
+  "heltec-mesh-node-t096", // heltec_t096
   "nrf52_promicro_diy_tcxo", // promicro_nrf52840
   "seeed_solar_node", // sensecap_solar_p1
   "rak3401-1watt", // wiscore_rak3401
