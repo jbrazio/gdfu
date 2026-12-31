@@ -3,6 +3,8 @@
 /** Target discovery card: poll DISCOVERY, list targets, select one. */
 
 import KeyIcon from "@mui/icons-material/Key";
+import LockIcon from "@mui/icons-material/Lock";
+import LockOpenIcon from "@mui/icons-material/LockOpen";
 import RadarIcon from "@mui/icons-material/Radar";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SearchIcon from "@mui/icons-material/Search";
@@ -19,7 +21,7 @@ import Typography from "@mui/material/Typography";
 import { useEffect, useState } from "react";
 import { CardTitle } from "@/components/CardTitle";
 import { SignalStrength } from "@/components/SignalStrength";
-import { BOARD_NAMES, PROFILE_LABEL, type DiscoveredTarget } from "@/lib/bluetooth";
+import { BOARD_NAMES, CAP_AUTH, CAP_AUTH_SUPPORTED, PROFILE_LABEL, type DiscoveredTarget } from "@/lib/bluetooth";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { hexId, keyStatus, type KeyMap, type KeyStatus } from "@/lib/keys";
 
@@ -126,6 +128,11 @@ export function TargetSection({
               const status = statusOf(target);
               // Without any stored key, plain targets look the same as before device keys existed.
               const keyLabel = status && (status !== "none" || keys.size > 0) ? KEY_STATUS[status] : null;
+              // From the beacon only, so it also shows when the key store cannot be read.
+              const caps = target.caps ?? 0;
+              const lock = caps & CAP_AUTH ? <LockIcon fontSize="inherit" titleAccess={t("keyStatusProtected")} />
+                : caps & CAP_AUTH_SUPPORTED ? <LockOpenIcon fontSize="inherit" titleAccess={t("keyStatusNone")} />
+                : null;
               return (
                 <ListItemButton
                   key={target.targetId}
@@ -144,7 +151,7 @@ export function TargetSection({
                 >
                   <Radio checked={selected} tabIndex={-1} size="small" sx={{ p: 0 }} slotProps={{ input: { "aria-hidden": true } }} />
                   <ListItemText
-                    primary={hexId(target.targetId)}
+                    primary={<>{hexId(target.targetId)} {lock}</>}
                     secondary={
                       <>
                         {`${BOARD_NAMES[target.board] ? `${BOARD_NAMES[target.board]} · ` : ""}${PROFILE_LABEL[target.profile] ?? t("profileN", { n: target.profile })} · ${target.rssi} dBm${keyLabel ? " · " : ""}`}
@@ -155,7 +162,7 @@ export function TargetSection({
                         )}
                       </>
                     }
-                    slotProps={{ primary: { sx: { fontFamily: "monospace", fontWeight: 600 } } }}
+                    slotProps={{ primary: { sx: { fontFamily: "monospace", fontWeight: 600, "& svg": { verticalAlign: "text-bottom" } } } }}
                   />
                   <SignalStrength rssi={target.rssi} />
                 </ListItemButton>
