@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. Format inspired
 
 ## [Unreleased]
 
+## [2026.12.82] - 2026-12-31
+
 ### Added
 
 - Device keys protect a target against updates from other people. The new Device keys screen creates a key for a target, saves a backup and shows the mesh command that sets the key on the node. You can also import, export, replace and forget keys, and the target list shows the key status of each target. If you have the node at hand, you can set the key over its serial console, and nobody can then change it over the mesh. If the app cannot read its stored keys, it blocks updates and offers a reset of the key store.
