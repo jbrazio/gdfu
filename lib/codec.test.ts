@@ -151,7 +151,7 @@ export function runCodecTests(): void {
   const value = Uint8Array.of(...fromHex(auth.target_id), ...beacon.subarray(1));
   assert.deepEqual(parseTargetAuth(new DataView(value.buffer)), {
     targetId: target.targetId,
-    caps: 3,
+    caps: 7,
     challenge: fromHex(auth.challenge),
     fingerprint: fromHex(auth.fingerprint),
   });
