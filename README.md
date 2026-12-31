@@ -172,6 +172,16 @@ Create a separate key for every node. Android keeps the keys encrypted with the 
 
 ### Key status in the target list
 
+The lock next to the target ID shows what the target itself reports. It appears even when the app cannot read its stored keys.
+
+| Lock | Meaning |
+| --- | --- |
+| Closed | The target has a key. |
+| Open | The bootloader supports keys, but the target has none. Anyone can update it. |
+| None | The bootloader does not support keys or is too old to report that it does, or the proxy is too old to pass this on. |
+
+The status text after the signal level also takes the keys in the app into account.
+
 | Status | Meaning |
 | --- | --- |
 | Protected | The target has a key and the app has one for it. |

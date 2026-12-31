@@ -103,6 +103,8 @@ export interface DiscoveredTarget {
 
 /** Beacon capability bit (GDFU_CAP_AUTH): the target holds a key and accepts only authenticated updates. */
 export const CAP_AUTH = 0x02;
+/** Beacon capability bit: the bootloader supports keys. Display only; 2026.12.4-rc6 sends CAP_AUTH without it. */
+export const CAP_AUTH_SUPPORTED = 0x04;
 
 export function parseDiscovery(raw: DataView): DiscoveredTarget[] {
   const count = raw.getUint8(0);
